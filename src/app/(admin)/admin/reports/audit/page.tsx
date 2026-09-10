@@ -1,0 +1,167 @@
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { requireProfile, requireRole } from "@/lib/auth/session";
+import { Card } from "@/components/ui/card";
+
+// Every tag currently written to audit_log, across attendance overrides
+// (Phase 2), deduction adjust/reverse and salary changes (Phase 3), and
+// leave's retroactive exemption (Phase 4) — see each lib/*/actions.ts.
+// A new action tag introduced later just needs adding here for the filter
+// dropdown; the query itself has no dependency on this list.
+const KNOWN_ACTIONS = [
+  "attendance_override",
+  "salary_changed",
+  "manual_deduction_created",
+  "deduction_reversed",
+  "leave_retroactive_exemption",
+] as const;
+
+const ACTION_LABEL: Record<string, string> = {
+  attendance_override: "Attendance override",
+  salary_changed: "Salary changed",
+  manual_deduction_created: "Manual deduction created",
+  deduction_reversed: "Deduction reversed",
+  leave_retroactive_exemption: "Leave retroactive exemption",
+};
+
+function formatMetadata(metadata: unknown): string {
+  if (!metadata || typeof metadata !== "object") return "—";
+  const entries = Object.entries(metadata as Record<string, unknown>);
+  if (entries.length === 0) return "—";
+  return entries.map(([key, value]) => `${key}: ${value}`).join(", ");
+}
+
+export default async function AuditTrailPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ start?: string; end?: string; action?: string }>;
+}) {
+  const profile = await requireProfile();
+  requireRole(profile, ["org_admin", "hr_admin", "super_admin"]);
+
+  const { start, end, action } = await searchParams;
+
+  const supabase = await createClient();
+  let query = supabase
+    .from("audit_log")
+    .select(
+      "id, action, target_table, target_id, reason, metadata, created_at, profiles!audit_log_actor_id_fkey(full_name)",
+    )
+    .order("created_at", { ascending: false })
+    .limit(200);
+
+  if (start) query = query.gte("created_at", `${start}T00:00:00Z`);
+  if (end) query = query.lte("created_at", `${end}T23:59:59Z`);
+  if (action) query = query.eq("action", action);
+
+  const { data: entries } = await query;
+
+  return (
+    <div className="space-y-6">
+      <Link href="/admin/reports" className="flex items-center gap-1.5 text-sm text-primary">
+        <ArrowLeft size={14} />
+        Back to reports
+      </Link>
+
+      <div>
+        <h1 className="text-2xl font-semibold">Audit trail</h1>
+        <p className="text-sm text-muted">
+          FR-REP-04 — attendance overrides, salary changes, and deduction
+          adjustments, with the acting Admin, timestamp, and change made.
+          Entries are written server-side only and can never be edited or
+          removed (see audit_log&apos;s comment in the migrations).
+        </p>
+      </div>
+
+      <form method="get" className="flex flex-wrap items-end gap-2">
+        <div>
+          <label className="mb-1.5 block text-sm font-medium" htmlFor="start">
+            From
+          </label>
+          <input
+            id="start"
+            type="date"
+            name="start"
+            defaultValue={start}
+            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+          />
+        </div>
+        <div>
+          <label className="mb-1.5 block text-sm font-medium" htmlFor="end">
+            To
+          </label>
+          <input
+            id="end"
+            type="date"
+            name="end"
+            defaultValue={end}
+            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+          />
+        </div>
+        <div>
+          <label className="mb-1.5 block text-sm font-medium" htmlFor="action">
+            Action
+          </label>
+          <select
+            id="action"
+            name="action"
+            defaultValue={action ?? ""}
+            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+          >
+            <option value="">All actions</option>
+            {KNOWN_ACTIONS.map((a) => (
+              <option key={a} value={a}>
+                {ACTION_LABEL[a]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm font-medium">
+          Filter
+        </button>
+      </form>
+
+      <Card className="overflow-hidden p-0">
+        <table className="w-full text-sm">
+          <thead className="border-b border-border bg-background text-left text-xs uppercase text-muted">
+            <tr>
+              <th className="px-4 py-3 font-medium">When</th>
+              <th className="px-4 py-3 font-medium">Admin</th>
+              <th className="px-4 py-3 font-medium">Action</th>
+              <th className="px-4 py-3 font-medium">Reason</th>
+              <th className="px-4 py-3 font-medium">Change</th>
+            </tr>
+          </thead>
+          <tbody>
+            {entries?.map((entry) => (
+              <tr key={entry.id} className="border-b border-border align-top last:border-0">
+                <td className="whitespace-nowrap px-4 py-3 text-muted">
+                  {new Date(entry.created_at).toLocaleString(undefined, {
+                    month: "short",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </td>
+                <td className="px-4 py-3 font-medium">
+                  {(entry.profiles as unknown as { full_name: string } | null)?.full_name ?? "—"}
+                </td>
+                <td className="px-4 py-3">{ACTION_LABEL[entry.action] ?? entry.action}</td>
+                <td className="px-4 py-3 text-muted">{entry.reason ?? "—"}</td>
+                <td className="px-4 py-3 text-muted">{formatMetadata(entry.metadata)}</td>
+              </tr>
+            ))}
+            {entries?.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-4 py-8 text-center text-muted">
+                  No audit entries for this filter.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </Card>
+    </div>
+  );
+}

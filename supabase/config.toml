@@ -1,0 +1,27 @@
+project_id = "ag-hr-system"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000"]
+# Employees never self-register — accounts are created by an Admin
+# (FR-AUTH-01) or the Super Admin (FR-AUTH-08), so signups stay disabled.
+enable_signup = false
+
+[auth.email]
+enable_confirmations = false

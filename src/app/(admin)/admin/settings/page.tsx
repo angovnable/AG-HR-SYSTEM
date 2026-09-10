@@ -1,0 +1,84 @@
+import Link from "next/link";
+import { MapPin, ScrollText } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { requireProfile, requireRole } from "@/lib/auth/session";
+import { OrganizationSettingsForm } from "@/components/admin/organization-settings-form";
+import { RunDayCloseCard } from "@/components/admin/run-day-close-card";
+import { LeaveTypesManager } from "@/components/admin/leave-types-manager";
+import { HolidaysManager } from "@/components/admin/holidays-manager";
+import { Card } from "@/components/ui/card";
+
+export default async function SettingsPage() {
+  const profile = await requireProfile();
+  requireRole(profile, ["org_admin", "hr_admin", "super_admin"]);
+
+  const supabase = await createClient();
+  const { data: settings } = await supabase
+    .from("organization_settings")
+    .select("late_deduction_rate_kes_per_hour, working_days_per_month, working_days_of_week")
+    .eq("organization_id", profile.organization_id)
+    .single();
+
+  const { data: leaveTypes } = await supabase
+    .from("leave_types")
+    .select("id, name, annual_entitlement_days")
+    .eq("status", "active")
+    .order("name");
+
+  const { data: holidays } = await supabase
+    .from("public_holidays")
+    .select("id, name, holiday_date")
+    .order("holiday_date");
+
+  return (
+    <div className="mx-auto max-w-lg space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold">Settings</h1>
+        <p className="text-sm text-muted">
+          FR-REP-03&apos;s centralized configuration: payroll formulas, leave
+          types, and public holidays live here. Work start time, grace
+          period, and the geofence list are per work-location and stay on{" "}
+          <Link href="/admin/locations" className="text-primary underline">
+            Work Locations
+          </Link>{" "}
+          rather than being duplicated here, since a single organization can
+          have more than one site with different hours.
+        </p>
+      </div>
+
+      {settings && (
+        <OrganizationSettingsForm
+          initial={{
+            lateDeductionRateKesPerHour: settings.late_deduction_rate_kes_per_hour,
+            workingDaysPerMonth: settings.working_days_per_month,
+            workingDaysOfWeek: settings.working_days_of_week,
+          }}
+        />
+      )}
+
+      <LeaveTypesManager leaveTypes={leaveTypes ?? []} />
+
+      <HolidaysManager holidays={holidays ?? []} />
+
+      <Card className="space-y-2">
+        <p className="text-sm font-medium">Related configuration</p>
+        <Link
+          href="/admin/locations"
+          className="flex items-center gap-2 text-sm text-primary underline"
+        >
+          <MapPin size={14} />
+          Work locations — start time, grace period, geofence radius
+        </Link>
+        <Link
+          href="/admin/reports/audit"
+          className="flex items-center gap-2 text-sm text-primary underline"
+        >
+          <ScrollText size={14} />
+          Audit trail — attendance overrides, salary and deduction changes
+        </Link>
+      </Card>
+
+      {profile.role === "super_admin" && <RunDayCloseCard />}
+    </div>
+  );
+}

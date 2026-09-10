@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens — SRS Section 4.1.1 "Visual Design Direction"
+ * Confirmed with client. Do not adjust hex values without a Change Request.
+ */
+:root {
+  /* Primary: deep blue/teal — primary actions, headers, active nav */
+  --color-primary: #1f4e5f;
+  --color-primary-hover: #173d4a;
+  --color-primary-foreground: #ffffff;
+
+  /* Neutral base */
+  --color-background: #f7f8fa;
+  --color-surface: #ffffff;
+  --color-foreground: #1a1f2b;
+  --color-muted: #6b7280;
+  --color-border: #e2e5ea;
+
+  /* Status colors — used consistently across Admin + Employee */
+  --color-status-green: #1e8e5a; /* on time / present / approved */
+  --color-status-green-bg: #e6f4ee;
+  --color-status-amber: #d9a404; /* late within grace / pending */
+  --color-status-amber-bg: #fbf1d9;
+  --color-status-red: #d64545; /* absent / deduction applied / rejected */
+  --color-status-red-bg: #fbe9e9;
+}
+
+@theme inline {
+  --color-primary: var(--color-primary);
+  --color-primary-hover: var(--color-primary-hover);
+  --color-primary-foreground: var(--color-primary-foreground);
+  --color-background: var(--color-background);
+  --color-surface: var(--color-surface);
+  --color-foreground: var(--color-foreground);
+  --color-muted: var(--color-muted);
+  --color-border: var(--color-border);
+  --color-status-green: var(--color-status-green);
+  --color-status-green-bg: var(--color-status-green-bg);
+  --color-status-amber: var(--color-status-amber);
+  --color-status-amber-bg: var(--color-status-amber-bg);
+  --color-status-red: var(--color-status-red);
+  --color-status-red-bg: var(--color-status-red-bg);
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  /* System font stack — clean/functional per SRS 4.1.1, no external font
+     fetch required. Swap for next/font/google(Inter) if the team wants a
+     custom typeface; not required by the brief. */
+  font-family:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}

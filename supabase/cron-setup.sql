@@ -1,0 +1,39 @@
+-- cron-setup.sql
+--
+-- NOT a numbered migration — run this manually, once, directly in the
+-- Supabase SQL Editor (or via `psql`) after confirming pg_cron is
+-- available on your plan (Database > Extensions in the dashboard).
+--
+-- Why this isn't in supabase/migrations/: `create extension pg_cron` can
+-- fail depending on the Supabase plan/project configuration, and a
+-- migration that might fail would block `supabase db push` for every
+-- migration after it, for reasons that have nothing to do with this
+-- project's own schema. Scheduling is treated as an environment/ops
+-- concern here, not a schema concern.
+--
+-- run_day_close() itself (see 0004_payroll.sql) is idempotent and safe
+-- to re-run for the same date, so a missed or double-fired cron run is
+-- not a correctness risk.
+
+create extension if not exists pg_cron with schema extensions;
+
+-- Runs at 00:15 UTC = 03:15 Africa/Nairobi (EAT, UTC+3), comfortably
+-- after midnight local time so "yesterday" (the default argument) is
+-- fully finished before the batch runs.
+select cron.schedule(
+  'run-day-close',
+  '15 0 * * *',
+  $$select public.run_day_close();$$
+);
+
+-- To change the schedule later:
+--   select cron.alter_job(job_id := (select jobid from cron.job where jobname = 'run-day-close'), schedule := '<new cron expression>');
+-- To unschedule entirely:
+--   select cron.unschedule('run-day-close');
+-- To check recent run history:
+--   select * from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'run-day-close') order by start_time desc limit 20;
+
+-- If pg_cron isn't available on your plan: use a Supabase Edge Function
+-- on a schedule (Dashboard > Edge Functions > Schedules) that calls
+-- `select public.run_day_close();` via the Postgres connection instead —
+-- the function itself doesn't care which mechanism invokes it.

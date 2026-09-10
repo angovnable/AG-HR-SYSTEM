@@ -1,0 +1,202 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { requireProfile, requireRole } from "@/lib/auth/session";
+
+type ActionResult = { ok: true } | { ok: false; error: string };
+
+/** FR-PAY-01 — set an employee's base monthly salary. */
+export async function updateEmployeeSalary(
+  employeeId: string,
+  baseSalary: number,
+): Promise<ActionResult> {
+  const requester = await requireProfile();
+  requireRole(requester, ["org_admin", "hr_admin", "super_admin"]);
+
+  if (!Number.isFinite(baseSalary) || baseSalary < 0) {
+    return { ok: false, error: "Enter a valid salary amount." };
+  }
+
+  const supabase = await createClient();
+  const { data: existing } = await supabase
+    .from("profiles")
+    .select("base_salary")
+    .eq("id", employeeId)
+    .single();
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ base_salary: baseSalary })
+    .eq("id", employeeId);
+
+  if (error) return { ok: false, error: error.message };
+
+  // FR-REP-04 names "salary changes" as one of the required audit-trail
+  // categories, same tier as attendance overrides and deduction
+  // adjustments — this was the one gap Phase 6's audit viewer surfaced.
+  await supabase.from("audit_log").insert({
+    organization_id: requester.organization_id,
+    actor_id: requester.id,
+    action: "salary_changed",
+    target_table: "profiles",
+    target_id: employeeId,
+    metadata: { previous_base_salary: existing?.base_salary ?? null, new_base_salary: baseSalary },
+  });
+
+  revalidatePath("/admin/employees");
+  return { ok: true };
+}
+
+/** The Admin-configurable rate/working-days knobs behind FR-PAY-02/04. */
+export async function updateOrganizationSettings(input: {
+  lateDeductionRateKesPerHour: number;
+  workingDaysPerMonth: number;
+  workingDaysOfWeek: number[];
+}): Promise<ActionResult> {
+  const requester = await requireProfile();
+  requireRole(requester, ["org_admin", "hr_admin", "super_admin"]);
+
+  if (input.workingDaysOfWeek.length === 0) {
+    return { ok: false, error: "Select at least one working day." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("organization_settings")
+    .update({
+      late_deduction_rate_kes_per_hour: input.lateDeductionRateKesPerHour,
+      working_days_per_month: input.workingDaysPerMonth,
+      working_days_of_week: input.workingDaysOfWeek,
+    })
+    .eq("organization_id", requester.organization_id);
+
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/admin/settings");
+  return { ok: true };
+}
+
+/**
+ * FR-PAY-03's day-close job, triggered manually — for backfilling a
+ * missed run or for testing before pg_cron (see supabase/cron-setup.sql)
+ * is wired up. Restricted to Super Admin, not Org Admin/HR Admin: unlike
+ * every other action in this file, run_day_close() has no per-org filter
+ * — it processes every organization on the platform in one call — so
+ * this must not be something a single organization's Admin can trigger.
+ */
+export async function runDayCloseNow(
+  workDate?: string,
+): Promise<{ ok: true; summary: unknown } | { ok: false; error: string }> {
+  const requester = await requireProfile();
+  requireRole(requester, ["super_admin"]);
+
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc("run_day_close", {
+    p_work_date: workDate,
+  });
+
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/admin");
+  revalidatePath("/admin/payroll");
+  return { ok: true, summary: data };
+}
+
+/** FR-PAY-08 — add a one-off deduction the automatic formulas don't cover. */
+export async function createManualDeduction(input: {
+  employeeId: string;
+  workDate: string;
+  amount: number;
+  reason: string;
+}): Promise<ActionResult> {
+  const requester = await requireProfile();
+  requireRole(requester, ["org_admin", "hr_admin", "super_admin"]);
+
+  if (!input.reason.trim()) {
+    return { ok: false, error: "A reason is required." };
+  }
+  if (!Number.isFinite(input.amount)) {
+    return { ok: false, error: "Enter a valid amount." };
+  }
+
+  const supabase = await createClient();
+  const { data: inserted, error } = await supabase
+    .from("deductions")
+    .insert({
+      organization_id: requester.organization_id,
+      employee_id: input.employeeId,
+      work_date: input.workDate,
+      deduction_type: "manual",
+      amount: input.amount,
+      is_manual_adjustment: true,
+      adjustment_reason: input.reason,
+      adjusted_by: requester.id,
+    })
+    .select("id")
+    .single();
+
+  if (error || !inserted) {
+    return { ok: false, error: error?.message ?? "Failed to save the deduction." };
+  }
+
+  await supabase.from("audit_log").insert({
+    organization_id: requester.organization_id,
+    actor_id: requester.id,
+    action: "manual_deduction_created",
+    target_table: "deductions",
+    target_id: inserted.id,
+    reason: input.reason,
+    metadata: { employee_id: input.employeeId, work_date: input.workDate, amount: input.amount },
+  });
+
+  revalidatePath("/admin/payroll");
+  return { ok: true };
+}
+
+/** FR-PAY-08 — reverse a specific deduction, with reason + identity logged. */
+export async function reverseDeduction(
+  deductionId: string,
+  reason: string,
+): Promise<ActionResult> {
+  const requester = await requireProfile();
+  requireRole(requester, ["org_admin", "hr_admin", "super_admin"]);
+
+  if (!reason.trim()) {
+    return { ok: false, error: "A reason is required to reverse a deduction." };
+  }
+
+  const supabase = await createClient();
+  const { data: existing } = await supabase
+    .from("deductions")
+    .select("id, amount, deduction_type, is_reversed")
+    .eq("id", deductionId)
+    .single();
+
+  if (!existing) return { ok: false, error: "Deduction not found." };
+  if (existing.is_reversed) return { ok: false, error: "This deduction was already reversed." };
+
+  const { error } = await supabase
+    .from("deductions")
+    .update({
+      is_reversed: true,
+      reversed_reason: reason,
+      reversed_by: requester.id,
+      reversed_at: new Date().toISOString(),
+    })
+    .eq("id", deductionId);
+
+  if (error) return { ok: false, error: error.message };
+
+  await supabase.from("audit_log").insert({
+    organization_id: requester.organization_id,
+    actor_id: requester.id,
+    action: "deduction_reversed",
+    target_table: "deductions",
+    target_id: deductionId,
+    reason,
+    metadata: { amount: existing.amount, deduction_type: existing.deduction_type },
+  });
+
+  revalidatePath("/admin/payroll");
+  return { ok: true };
+}
