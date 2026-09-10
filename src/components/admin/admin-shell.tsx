@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { InactivityLogout } from "@/components/auth/inactivity-logout";
 import { NotificationBell } from "@/components/notifications/notification-bell";
-import type { Role } from "@/lib/types/database.types";
+import type { Role } from "@/lib/types/enums";
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },

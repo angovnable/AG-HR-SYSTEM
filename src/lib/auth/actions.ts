@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { getCurrentProfile, requireProfile, requireRole } from "@/lib/auth/session";
 import { generateTemporaryPassword } from "@/lib/auth/temp-password";
 import { sendTemporaryPasswordEmail } from "@/lib/auth/send-temp-password-email";
-import type { Role } from "@/lib/types/database.types";
+import type { Role } from "@/lib/types/enums";
 
 type ActionResult =
   | { ok: true; temporaryPassword: string }

@@ -4,7 +4,7 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { setWorkLocationStatus } from "@/lib/attendance/actions";
 import { Button } from "@/components/ui/button";
-import type { RowStatus } from "@/lib/types/database.types";
+import type { RowStatus } from "@/lib/types/enums";
 
 export function LocationStatusToggle({
   locationId,

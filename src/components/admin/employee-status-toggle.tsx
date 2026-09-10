@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { setEmployeeStatus } from "@/lib/auth/actions";
 import { Button } from "@/components/ui/button";
-import type { RowStatus } from "@/lib/types/database.types";
+import type { RowStatus } from "@/lib/types/enums";
 
 export function EmployeeStatusToggle({
   employeeId,

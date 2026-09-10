@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
 import { conversationDisplayName, messagePreview } from "@/lib/messaging/format";
+import type { ConversationType } from "@/lib/types/enums";
 
 /**
  * FR-COM-01/02/05. RLS already limits this to conversations the
@@ -18,7 +19,17 @@ export default async function EmployeeMessagesPage() {
   const { data: conversations } = await supabase
     .from("conversations")
     .select("id, type, department, title, created_at, conversation_participants(profile_id, profiles(full_name))")
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .returns<
+      {
+        id: string;
+        type: ConversationType;
+        department: string | null;
+        title: string | null;
+        created_at: string;
+        conversation_participants: { profile_id: string; profiles: { full_name: string } }[];
+      }[]
+    >();
 
   const conversationIds = (conversations ?? []).map((c) => c.id);
   const { data: lastMessages } = conversationIds.length

@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { EmployeeStatusToggle } from "@/components/admin/employee-status-toggle";
 import { EmployeeLocationSelect } from "@/components/admin/employee-location-select";
 import { EmployeeSalaryInput } from "@/components/admin/employee-salary-input";
+import type { Role, RowStatus } from "@/lib/types/enums";
 
 export default async function EmployeesPage() {
   const profile = await requireProfile();
@@ -18,7 +19,20 @@ export default async function EmployeesPage() {
   const { data: employees } = await supabase
     .from("profiles")
     .select("id, full_name, email, role, department, job_title, status, work_location_id, base_salary")
-    .order("full_name");
+    .order("full_name")
+    .returns<
+      {
+        id: string;
+        full_name: string;
+        email: string;
+        role: Role;
+        department: string | null;
+        job_title: string | null;
+        status: RowStatus;
+        work_location_id: string | null;
+        base_salary: number | null;
+      }[]
+    >();
 
   const { data: workLocations } = await supabase
     .from("work_locations")

@@ -21,7 +21,13 @@ export async function POST(request: Request) {
       accuracyMeters: number | null;
     };
 
-  if (!eventType || !clientCapturedAt || latitude == null || longitude == null) {
+  if (
+    !eventType ||
+    !clientCapturedAt ||
+    latitude == null ||
+    longitude == null ||
+    accuracyMeters == null
+  ) {
     return NextResponse.json(
       { success: false, reason: "invalid_request" },
       { status: 400 },

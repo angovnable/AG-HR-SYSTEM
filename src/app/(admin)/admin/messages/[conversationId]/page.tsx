@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/auth/session";
 import { MessageThread } from "@/components/messaging/message-thread";
 import { conversationDisplayName } from "@/lib/messaging/format";
+import type { ConversationType } from "@/lib/types/enums";
 
 export default async function AdminMessageThreadPage({
   params,
@@ -17,7 +18,13 @@ export default async function AdminMessageThreadPage({
     .from("conversations")
     .select("id, type, department, title, conversation_participants(profile_id, profiles(full_name))")
     .eq("id", conversationId)
-    .maybeSingle();
+    .maybeSingle<{
+      id: string;
+      type: ConversationType;
+      department: string | null;
+      title: string | null;
+      conversation_participants: { profile_id: string; profiles: { full_name: string } }[];
+    }>();
 
   if (!conversation) notFound(); // RLS makes an inaccessible id look identical to a nonexistent one
 

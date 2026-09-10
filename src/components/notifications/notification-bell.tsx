@@ -6,9 +6,15 @@ import { Bell } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { markAllNotificationsRead, markNotificationRead } from "@/lib/notifications/actions";
-import type { Database, NotificationType } from "@/lib/types/database.types";
+import type { Database } from "@/lib/types/database.types";
+import type { NotificationType } from "@/lib/types/enums";
 
-type Notification = Database["public"]["Tables"]["notifications"]["Row"];
+type Notification = Omit<
+  Database["public"]["Tables"]["notifications"]["Row"],
+  "type"
+> & {
+  type: NotificationType;
+};
 
 const TYPE_ICON: Record<NotificationType, string> = {
   deduction_applied: "💸",
@@ -38,6 +44,7 @@ export function NotificationBell({ profileId }: { profileId: string }) {
       .eq("profile_id", profileId)
       .order("created_at", { ascending: false })
       .limit(20)
+      .returns<Notification[]>()
       .then(({ data }) => {
         if (!cancelled && data) setNotifications(data);
       });

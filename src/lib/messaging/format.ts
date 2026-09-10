@@ -4,8 +4,10 @@
  * same reasoning as lib/attendance/classify.ts and lib/leave/working-days.ts.
  */
 
+import type { ConversationType } from "@/lib/types/enums";
+
 export type ConversationSummary = {
-  type: "direct" | "broadcast" | "department";
+  type: ConversationType;
   department: string | null;
   title: string | null;
 };

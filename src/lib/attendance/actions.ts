@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
-import type { RowStatus } from "@/lib/types/database.types";
+import type { RowStatus } from "@/lib/types/enums";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 

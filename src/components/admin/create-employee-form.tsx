@@ -6,7 +6,7 @@ import { createEmployee } from "@/lib/auth/actions";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
-import type { Role } from "@/lib/types/database.types";
+import type { Role } from "@/lib/types/enums";
 
 export function CreateEmployeeForm({
   creatableRoles,

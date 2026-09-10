@@ -1,9 +1,23 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import type { Database, Role } from "@/lib/types/database.types";
+import type { Database } from "@/lib/types/database.types";
+import type { Role, RowStatus } from "@/lib/types/enums";
 
-export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
+/**
+ * Database.Tables.profiles.Row narrows role/status to plain `string`
+ * (see src/lib/types/enums.ts for why). Profile is the shared shape
+ * every gated route/component reads role and status from, so it's
+ * narrowed once here — via the hand-maintained Role/RowStatus unions —
+ * rather than casting at each of the many call sites that consume it.
+ */
+export type Profile = Omit<
+  Database["public"]["Tables"]["profiles"]["Row"],
+  "role" | "status"
+> & {
+  role: Role;
+  status: RowStatus;
+};
 
 /** Null if there is no signed-in user, or no profile row exists yet. */
 export async function getCurrentProfile(): Promise<Profile | null> {
@@ -17,7 +31,7 @@ export async function getCurrentProfile(): Promise<Profile | null> {
     .from("profiles")
     .select("*")
     .eq("id", user.id)
-    .single();
+    .single<Profile>();
 
   return profile;
 }

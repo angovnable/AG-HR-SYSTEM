@@ -5,6 +5,7 @@ import { requireProfile, requireRole } from "@/lib/auth/session";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LocationStatusToggle } from "@/components/admin/location-status-toggle";
+import type { RowStatus } from "@/lib/types/enums";
 
 export default async function LocationsPage() {
   const profile = await requireProfile();
@@ -14,7 +15,19 @@ export default async function LocationsPage() {
   const { data: locations } = await supabase
     .from("work_locations")
     .select("id, name, latitude, longitude, radius_meters, start_time, grace_period_minutes, status")
-    .order("name");
+    .order("name")
+    .returns<
+      {
+        id: string;
+        name: string;
+        latitude: number;
+        longitude: number;
+        radius_meters: number;
+        start_time: string;
+        grace_period_minutes: number;
+        status: RowStatus;
+      }[]
+    >();
 
   return (
     <div className="space-y-6">

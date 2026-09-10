@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 import { CreateEmployeeForm } from "@/components/admin/create-employee-form";
-import type { Role } from "@/lib/types/database.types";
+import type { Role } from "@/lib/types/enums";
 
 export default async function NewEmployeePage() {
   const profile = await requireProfile();
