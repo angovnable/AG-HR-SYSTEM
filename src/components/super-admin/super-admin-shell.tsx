@@ -9,18 +9,21 @@ export function SuperAdminShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
       <InactivityLogout />
-      <header className="flex h-16 items-center justify-between border-b border-border bg-surface px-8">
+      <header className="flex h-16 items-center justify-between border-b border-border bg-surface px-4 sm:px-8">
         <Link
           href="/super-admin"
-          className="flex items-center gap-2 text-lg font-semibold text-primary"
+          className="flex items-center gap-2 text-base font-semibold text-primary sm:text-lg"
         >
           <Building2 size={20} />
-          AG HR — Platform
+          <span className="hidden sm:inline">AG HR — Platform</span>
+          <span className="sm:hidden">AG HR</span>
         </Link>
         <LogoutButton />
       </header>
       <main className="flex-1 bg-background">
-        <div className="mx-auto max-w-4xl px-8 py-8">{children}</div>
+        <div className="mx-auto max-w-4xl px-4 py-6 sm:px-8 sm:py-8">
+          {children}
+        </div>
       </main>
     </div>
   );

@@ -6,7 +6,10 @@ import { Card } from "@/components/ui/card";
 
 function monthBounds(monthParam?: string) {
   const now = new Date();
-  const [year, month] = (monthParam ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`)
+  const [year, month] = (
+    monthParam ??
+    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`
+  )
     .split("-")
     .map(Number);
   const start = new Date(Date.UTC(year, month - 1, 1));
@@ -45,7 +48,10 @@ export default async function PayrollPage({
   const totalsByEmployee = new Map<string, number>();
   for (const d of deductions ?? []) {
     if (d.is_reversed) continue;
-    totalsByEmployee.set(d.employee_id, (totalsByEmployee.get(d.employee_id) ?? 0) + Number(d.amount));
+    totalsByEmployee.set(
+      d.employee_id,
+      (totalsByEmployee.get(d.employee_id) ?? 0) + Number(d.amount),
+    );
   }
 
   return (
@@ -53,7 +59,9 @@ export default async function PayrollPage({
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold">Payroll</h1>
-          <p className="text-sm text-muted">{start} to {end}</p>
+          <p className="text-sm text-muted">
+            {start} to {end}
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <form method="get" className="flex items-center gap-2">
@@ -63,7 +71,10 @@ export default async function PayrollPage({
               defaultValue={month}
               className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
             />
-            <button type="submit" className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium">
+            <button
+              type="submit"
+              className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium"
+            >
               View
             </button>
           </form>
@@ -78,52 +89,65 @@ export default async function PayrollPage({
       </div>
 
       <Card className="overflow-hidden p-0">
-        <table className="w-full text-sm">
-          <thead className="border-b border-border bg-background text-left text-xs uppercase text-muted">
-            <tr>
-              <th className="px-4 py-3 font-medium">Employee</th>
-              <th className="px-4 py-3 font-medium text-right">Base salary</th>
-              <th className="px-4 py-3 font-medium text-right">Deductions</th>
-              <th className="px-4 py-3 font-medium text-right">Net</th>
-              <th className="px-4 py-3 font-medium" />
-            </tr>
-          </thead>
-          <tbody>
-            {employees?.map((employee) => {
-              const deducted = totalsByEmployee.get(employee.id) ?? 0;
-              const base = employee.base_salary ?? 0;
-              return (
-                <tr key={employee.id} className="border-b border-border last:border-0">
-                  <td className="px-4 py-3 font-medium">{employee.full_name}</td>
-                  <td className="px-4 py-3 text-right">
-                    {employee.base_salary != null ? `KES ${base.toLocaleString()}` : "Not set"}
-                  </td>
-                  <td className="px-4 py-3 text-right text-status-red">
-                    {deducted > 0 ? `-KES ${deducted.toLocaleString()}` : "—"}
-                  </td>
-                  <td className="px-4 py-3 text-right font-medium">
-                    {employee.base_salary != null ? `KES ${(base - deducted).toLocaleString()}` : "—"}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <Link
-                      href={`/admin/payroll/employee/${employee.id}?start=${start}&end=${end}`}
-                      className="text-sm text-primary underline"
-                    >
-                      Details
-                    </Link>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead className="border-b border-border bg-background text-left text-xs uppercase text-muted">
+              <tr>
+                <th className="px-4 py-3 font-medium">Employee</th>
+                <th className="px-4 py-3 font-medium text-right">
+                  Base salary
+                </th>
+                <th className="px-4 py-3 font-medium text-right">Deductions</th>
+                <th className="px-4 py-3 font-medium text-right">Net</th>
+                <th className="px-4 py-3 font-medium" />
+              </tr>
+            </thead>
+            <tbody>
+              {employees?.map((employee) => {
+                const deducted = totalsByEmployee.get(employee.id) ?? 0;
+                const base = employee.base_salary ?? 0;
+                return (
+                  <tr
+                    key={employee.id}
+                    className="border-b border-border last:border-0"
+                  >
+                    <td className="px-4 py-3 font-medium">
+                      {employee.full_name}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {employee.base_salary != null
+                        ? `KES ${base.toLocaleString()}`
+                        : "Not set"}
+                    </td>
+                    <td className="px-4 py-3 text-right text-status-red">
+                      {deducted > 0 ? `-KES ${deducted.toLocaleString()}` : "—"}
+                    </td>
+                    <td className="px-4 py-3 text-right font-medium">
+                      {employee.base_salary != null
+                        ? `KES ${(base - deducted).toLocaleString()}`
+                        : "—"}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <Link
+                        href={`/admin/payroll/employee/${employee.id}?start=${start}&end=${end}`}
+                        className="text-sm text-primary underline"
+                      >
+                        Details
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
+              {employees?.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-muted">
+                    No employees yet.
                   </td>
                 </tr>
-              );
-            })}
-            {employees?.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-muted">
-                  No employees yet.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+              )}
+            </tbody>
+          </table>
+        </div>
       </Card>
     </div>
   );

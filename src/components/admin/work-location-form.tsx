@@ -34,7 +34,9 @@ export function WorkLocationForm() {
         setLocating(false);
       },
       () => {
-        setError("Couldn't get your current location. Enter coordinates manually instead.");
+        setError(
+          "Couldn't get your current location. Enter coordinates manually instead.",
+        );
         setLocating(false);
       },
       { enableHighAccuracy: true, timeout: 15_000 },
@@ -96,7 +98,7 @@ export function WorkLocationForm() {
               {locating ? "Locating…" : "Use my current location"}
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
               type="number"
               step="any"
@@ -120,7 +122,7 @@ export function WorkLocationForm() {
           </p>
         </div>
 
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
             <Label htmlFor="radius">Radius (m)</Label>
             <Input

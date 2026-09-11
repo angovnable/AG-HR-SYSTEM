@@ -26,7 +26,9 @@ export default async function EmployeePayrollDetailPage({
 
   let query = supabase
     .from("deductions")
-    .select("id, work_date, deduction_type, amount, hours_late, is_reversed, reversed_reason, adjustment_reason")
+    .select(
+      "id, work_date, deduction_type, amount, hours_late, is_reversed, reversed_reason, adjustment_reason",
+    )
     .eq("employee_id", employeeId)
     .order("work_date", { ascending: false });
 
@@ -44,59 +46,71 @@ export default async function EmployeePayrollDetailPage({
       <div>
         <h1 className="text-2xl font-semibold">{employee.full_name}</h1>
         <p className="text-sm text-muted">
-          Base salary: {employee.base_salary != null ? `KES ${employee.base_salary.toLocaleString()}` : "Not set"}
+          Base salary:{" "}
+          {employee.base_salary != null
+            ? `KES ${employee.base_salary.toLocaleString()}`
+            : "Not set"}
           {start && end && ` · ${start} to ${end}`}
         </p>
       </div>
 
       <Card className="overflow-hidden p-0">
-        <table className="w-full text-sm">
-          <thead className="border-b border-border bg-background text-left text-xs uppercase text-muted">
-            <tr>
-              <th className="px-4 py-3 font-medium">Date</th>
-              <th className="px-4 py-3 font-medium">Reason</th>
-              <th className="px-4 py-3 font-medium text-right">Amount</th>
-              <th className="px-4 py-3 font-medium" />
-            </tr>
-          </thead>
-          <tbody>
-            {deductions?.map((d) => (
-              <tr key={d.id} className="border-b border-border last:border-0">
-                <td className="px-4 py-3">{d.work_date}</td>
-                <td className="px-4 py-3">
-                  <span className="capitalize">{d.deduction_type}</span>
-                  {d.hours_late != null && ` — ${d.hours_late}h late`}
-                  {d.adjustment_reason && (
-                    <div className="text-xs text-muted">{d.adjustment_reason}</div>
-                  )}
-                  {d.is_reversed && (
-                    <div className="text-xs text-status-green">
-                      Reversed{d.reversed_reason ? ` — ${d.reversed_reason}` : ""}
-                    </div>
-                  )}
-                </td>
-                <td
-                  className={
-                    "px-4 py-3 text-right " +
-                    (d.is_reversed ? "text-muted line-through" : "text-status-red")
-                  }
-                >
-                  KES {Number(d.amount).toLocaleString()}
-                </td>
-                <td className="px-4 py-3 text-right">
-                  {!d.is_reversed && <ReverseDeductionButton deductionId={d.id} />}
-                </td>
-              </tr>
-            ))}
-            {deductions?.length === 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[560px] text-sm">
+            <thead className="border-b border-border bg-background text-left text-xs uppercase text-muted">
               <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-muted">
-                  No deductions in this period.
-                </td>
+                <th className="px-4 py-3 font-medium">Date</th>
+                <th className="px-4 py-3 font-medium">Reason</th>
+                <th className="px-4 py-3 font-medium text-right">Amount</th>
+                <th className="px-4 py-3 font-medium" />
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {deductions?.map((d) => (
+                <tr key={d.id} className="border-b border-border last:border-0">
+                  <td className="px-4 py-3">{d.work_date}</td>
+                  <td className="px-4 py-3">
+                    <span className="capitalize">{d.deduction_type}</span>
+                    {d.hours_late != null && ` — ${d.hours_late}h late`}
+                    {d.adjustment_reason && (
+                      <div className="text-xs text-muted">
+                        {d.adjustment_reason}
+                      </div>
+                    )}
+                    {d.is_reversed && (
+                      <div className="text-xs text-status-green">
+                        Reversed
+                        {d.reversed_reason ? ` — ${d.reversed_reason}` : ""}
+                      </div>
+                    )}
+                  </td>
+                  <td
+                    className={
+                      "px-4 py-3 text-right " +
+                      (d.is_reversed
+                        ? "text-muted line-through"
+                        : "text-status-red")
+                    }
+                  >
+                    KES {Number(d.amount).toLocaleString()}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    {!d.is_reversed && (
+                      <ReverseDeductionButton deductionId={d.id} />
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {deductions?.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="px-4 py-8 text-center text-muted">
+                    No deductions in this period.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </Card>
 
       <ManualDeductionForm employeeId={employeeId} />

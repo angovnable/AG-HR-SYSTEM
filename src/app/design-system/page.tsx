@@ -34,7 +34,7 @@ export default function DesignSystemPage() {
 
       <section>
         <h2 className="mb-3 text-sm font-semibold text-muted">Color tokens</h2>
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {COLOR_TOKENS.map((t) => (
             <Card key={t.varName} className="space-y-2">
               <div
@@ -49,9 +49,7 @@ export default function DesignSystemPage() {
       </section>
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold text-muted">
-          Status badges
-        </h2>
+        <h2 className="mb-3 text-sm font-semibold text-muted">Status badges</h2>
         <Card className="flex flex-wrap gap-2">
           {ALL_STATUSES.map((s) => (
             <StatusBadge key={s} status={s} />

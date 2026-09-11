@@ -18,7 +18,9 @@ export default async function EmployeesPage() {
   // already scopes this to the caller's own organization.
   const { data: employees } = await supabase
     .from("profiles")
-    .select("id, full_name, email, role, department, job_title, status, work_location_id, base_salary")
+    .select(
+      "id, full_name, email, role, department, job_title, status, work_location_id, base_salary",
+    )
     .order("full_name")
     .returns<
       {
@@ -59,71 +61,76 @@ export default async function EmployeesPage() {
       </div>
 
       <Card className="overflow-hidden p-0">
-        <table className="w-full text-sm">
-          <thead className="border-b border-border bg-background text-left text-xs uppercase text-muted">
-            <tr>
-              <th className="px-4 py-3 font-medium">Name</th>
-              <th className="px-4 py-3 font-medium">Role</th>
-              <th className="px-4 py-3 font-medium">Department</th>
-              <th className="px-4 py-3 font-medium">Work location</th>
-              <th className="px-4 py-3 font-medium">Base salary</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium" />
-            </tr>
-          </thead>
-          <tbody>
-            {employees?.map((employee) => (
-              <tr key={employee.id} className="border-b border-border last:border-0">
-                <td className="px-4 py-3">
-                  <div className="font-medium">{employee.full_name}</div>
-                  <div className="text-xs text-muted">{employee.email}</div>
-                </td>
-                <td className="px-4 py-3 capitalize">
-                  {employee.role.replace("_", " ")}
-                </td>
-                <td className="px-4 py-3">{employee.department ?? "—"}</td>
-                <td className="px-4 py-3">
-                  <EmployeeLocationSelect
-                    employeeId={employee.id}
-                    currentLocationId={employee.work_location_id}
-                    workLocations={workLocations ?? []}
-                  />
-                </td>
-                <td className="px-4 py-3">
-                  <EmployeeSalaryInput
-                    employeeId={employee.id}
-                    currentSalary={employee.base_salary}
-                  />
-                </td>
-                <td className="px-4 py-3">
-                  <span
-                    className={
-                      employee.status === "active"
-                        ? "text-status-green"
-                        : "text-status-red"
-                    }
-                  >
-                    {employee.status === "active" ? "Active" : "Inactive"}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-right">
-                  <EmployeeStatusToggle
-                    employeeId={employee.id}
-                    status={employee.status}
-                    isSelf={employee.id === profile.id}
-                  />
-                </td>
-              </tr>
-            ))}
-            {employees?.length === 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px] text-sm">
+            <thead className="border-b border-border bg-background text-left text-xs uppercase text-muted">
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-muted">
-                  No employees yet.
-                </td>
+                <th className="px-4 py-3 font-medium">Name</th>
+                <th className="px-4 py-3 font-medium">Role</th>
+                <th className="px-4 py-3 font-medium">Department</th>
+                <th className="px-4 py-3 font-medium">Work location</th>
+                <th className="px-4 py-3 font-medium">Base salary</th>
+                <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium" />
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {employees?.map((employee) => (
+                <tr
+                  key={employee.id}
+                  className="border-b border-border last:border-0"
+                >
+                  <td className="px-4 py-3">
+                    <div className="font-medium">{employee.full_name}</div>
+                    <div className="text-xs text-muted">{employee.email}</div>
+                  </td>
+                  <td className="px-4 py-3 capitalize">
+                    {employee.role.replace("_", " ")}
+                  </td>
+                  <td className="px-4 py-3">{employee.department ?? "—"}</td>
+                  <td className="px-4 py-3">
+                    <EmployeeLocationSelect
+                      employeeId={employee.id}
+                      currentLocationId={employee.work_location_id}
+                      workLocations={workLocations ?? []}
+                    />
+                  </td>
+                  <td className="px-4 py-3">
+                    <EmployeeSalaryInput
+                      employeeId={employee.id}
+                      currentSalary={employee.base_salary}
+                    />
+                  </td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={
+                        employee.status === "active"
+                          ? "text-status-green"
+                          : "text-status-red"
+                      }
+                    >
+                      {employee.status === "active" ? "Active" : "Inactive"}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <EmployeeStatusToggle
+                      employeeId={employee.id}
+                      status={employee.status}
+                      isSelf={employee.id === profile.id}
+                    />
+                  </td>
+                </tr>
+              ))}
+              {employees?.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-muted">
+                    No employees yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </Card>
     </div>
   );
