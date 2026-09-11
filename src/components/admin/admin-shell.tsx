@@ -128,25 +128,24 @@ export function AdminShell({
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile/tablet top bar */}
-        <div className="flex h-14 items-center justify-between border-b border-border bg-surface px-4 lg:hidden">
+        {/* Top bar — hamburger only on mobile/tablet, bell always shown here (once) */}
+        <div className="flex h-14 items-center justify-between border-b border-border bg-surface px-4 lg:h-16 lg:justify-end lg:px-8">
           <button
             type="button"
             onClick={() => setNavOpen(true)}
             aria-label="Open menu"
-            className="rounded-lg p-1.5 text-foreground/70 hover:bg-background"
+            className="rounded-lg p-1.5 text-foreground/70 hover:bg-background lg:hidden"
           >
             <Menu size={22} />
           </button>
-          <span className="text-base font-semibold text-primary">AG HR</span>
+          <span className="text-base font-semibold text-primary lg:hidden">
+            AG HR
+          </span>
           <NotificationBell profileId={profileId} />
         </div>
 
         <main className="flex-1 bg-background">
           <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-            <div className="mb-6 hidden justify-end lg:flex">
-              <NotificationBell profileId={profileId} />
-            </div>
             {children}
           </div>
         </main>
