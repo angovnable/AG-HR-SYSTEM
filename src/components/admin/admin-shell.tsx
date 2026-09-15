@@ -44,9 +44,19 @@ const FOCUS_RING =
 
 /**
  * Admin shell (SRS 4.1.3): data-dense, desktop-first content area, but the
- * nav itself is now responsive — a persistent sidebar at lg+ and an
- * off-canvas drawer below that, so the Admin portal is usable on a phone or
- * tablet rather than only ever a full desktop viewport.
+ * nav itself is responsive — a persistent sidebar at lg+ and an off-canvas
+ * drawer below that, so the Admin portal is usable on a phone or tablet
+ * rather than only ever a full desktop viewport.
+ *
+ * IMPORTANT: NotificationBell is mounted exactly ONCE below, in a header row
+ * that always renders. Only the hamburger button and the "AG HR" wordmark
+ * are hidden at lg+ via Tailwind classes — the row itself, and the single
+ * NotificationBell inside it, stay mounted at every breakpoint. Do not split
+ * this into separate "mobile" and "desktop" blocks that each render their
+ * own <NotificationBell />: Tailwind's hidden/lg:flex only toggles CSS
+ * display, so both would still mount, opening two Supabase Realtime
+ * subscriptions on the same `notifications:${profileId}` channel and
+ * breaking the /admin page load.
  */
 export function AdminShell({
   children,
@@ -135,27 +145,32 @@ export function AdminShell({
       </aside>
 
       <div className="flex min-h-screen flex-1 flex-col bg-background">
-        {/* Mobile/tablet top bar — hidden at lg where the sidebar is persistent */}
-        <div className="flex h-14 items-center justify-between border-b border-border bg-surface px-4 lg:hidden">
+        {/*
+          Single header row for every breakpoint. Only the hamburger button
+          and the "AG HR" wordmark are hidden at lg+ (where the sidebar is
+          persistent) — the row itself and the NotificationBell inside it
+          always render, so there is exactly one NotificationBell instance
+          mounted per page load. See the component doc-comment above.
+        */}
+        <div className="flex h-14 items-center justify-between border-b border-border bg-surface px-4 lg:h-auto lg:border-none lg:bg-transparent lg:px-8 lg:pt-6">
           <button
             type="button"
             onClick={() => setNavOpen(true)}
-            className={cn("rounded-lg p-1.5 text-foreground hover:bg-background", FOCUS_RING)}
+            className={cn("rounded-lg p-1.5 text-foreground hover:bg-background lg:hidden", FOCUS_RING)}
             aria-label="Open navigation"
             aria-expanded={navOpen}
             aria-controls="admin-sidebar"
           >
             <Menu size={22} />
           </button>
-          <span className="text-base font-semibold text-primary">AG HR</span>
-          <NotificationBell profileId={profileId} />
+          <span className="text-base font-semibold text-primary lg:hidden">AG HR</span>
+          <div className="lg:ml-auto">
+            <NotificationBell profileId={profileId} />
+          </div>
         </div>
 
         <main className="flex-1">
           <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-            <div className="mb-6 hidden justify-end lg:flex">
-              <NotificationBell profileId={profileId} />
-            </div>
             {children}
           </div>
         </main>
