@@ -129,8 +129,8 @@ export function NewConversationForm({
           </div>
         )}
 
-        <Button type="submit" disabled={loading} className="w-full">
-          {loading ? "Starting…" : "Start conversation"}
+        <Button type="submit" loading={loading} className="w-full">
+          Start conversation
         </Button>
       </form>
     </Card>

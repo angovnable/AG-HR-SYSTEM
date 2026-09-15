@@ -108,8 +108,8 @@ export function LeaveRequestForm({
             className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-primary"
           />
         </div>
-        <Button type="submit" className="w-full" disabled={loading || !leaveTypeId}>
-          {loading ? "Submitting…" : "Submit request"}
+        <Button type="submit" className="w-full" loading={loading} disabled={!leaveTypeId}>
+          Submit request
         </Button>
       </form>
     </Card>

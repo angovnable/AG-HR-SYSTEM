@@ -34,7 +34,7 @@ export default function DesignSystemPage() {
 
       <section>
         <h2 className="mb-3 text-sm font-semibold text-muted">Color tokens</h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           {COLOR_TOKENS.map((t) => (
             <Card key={t.varName} className="space-y-2">
               <div
@@ -49,7 +49,9 @@ export default function DesignSystemPage() {
       </section>
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold text-muted">Status badges</h2>
+        <h2 className="mb-3 text-sm font-semibold text-muted">
+          Status badges
+        </h2>
         <Card className="flex flex-wrap gap-2">
           {ALL_STATUSES.map((s) => (
             <StatusBadge key={s} status={s} />
@@ -65,6 +67,41 @@ export default function DesignSystemPage() {
           <Button variant="danger">Danger</Button>
           <Button variant="ghost">Ghost</Button>
           <Button size="lg">Large (Clock In)</Button>
+          <Button loading>Saving</Button>
+        </Card>
+        <p className="mt-2 text-xs text-muted">
+          Use the <code>loading</code> prop rather than swapping label text —
+          it pairs a spinner with the label, disables the button, and sets{" "}
+          <code>aria-busy</code> automatically.
+        </p>
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-sm font-semibold text-muted">
+          Motion &amp; focus (Phase 8)
+        </h2>
+        <Card className="space-y-3 text-sm text-muted">
+          <p>
+            Every interactive element has a visible{" "}
+            <code>focus-visible</code> ring — tab to the buttons above to see
+            it. This is a keyboard-accessibility requirement, not just a
+            visual nicety: hover state alone is invisible to keyboard and
+            switch-control users.
+          </p>
+          <p>
+            Buttons give a subtle press response
+            (<code>active:scale-[0.98]</code>) and status/message panels
+            fade in (<code>.animate-fade-in-up</code>, see clock-in-widget)
+            rather than appearing abruptly.
+          </p>
+          <p>
+            All of the above collapses to an instant state change under the
+            OS-level <code>prefers-reduced-motion</code> setting (handled
+            globally in <code>globals.css</code>) — try it in your OS
+            accessibility settings and reload. Nothing here relies on motion
+            alone to convey information; loading states always keep their
+            text label alongside the spinner.
+          </p>
         </Card>
       </section>
 

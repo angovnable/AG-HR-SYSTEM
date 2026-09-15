@@ -46,7 +46,7 @@ export function ReverseDeductionButton({ deductionId }: { deductionId: string })
         <button onClick={() => setOpen(false)} className="text-xs text-muted">
           Cancel
         </button>
-        <Button size="md" onClick={handleReverse} disabled={isPending}>
+        <Button size="md" onClick={handleReverse} loading={isPending}>
           Confirm
         </Button>
       </div>

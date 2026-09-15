@@ -48,8 +48,8 @@ export function NewMessageForm({ admins }: { admins: { id: string; full_name: st
             ))}
           </select>
         </div>
-        <Button type="submit" disabled={loading} className="w-full">
-          {loading ? "Starting…" : "Start conversation"}
+        <Button type="submit" loading={loading} className="w-full">
+          Start conversation
         </Button>
       </form>
     </Card>

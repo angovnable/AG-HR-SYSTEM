@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -39,14 +39,14 @@ const ROLE_LABEL: Record<Role, string> = {
   employee: "Employee",
 };
 
+const FOCUS_RING =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
+
 /**
- * Responsive Admin shell (SRS 4.1.3): persistent sidebar on desktop
- * (lg+), collapsible off-canvas drawer on mobile/tablet. Data-dense
- * content area scales its padding down on small screens. Nav items are
- * not yet role-filtered (Locations/Payroll/Leave/Reports pages don't
- * exist until their respective phases) — every admin-tier role sees the
- * same list for now; add filtering once HR Admin vs Org Admin's exact
- * permission split is confirmed (see actions.ts).
+ * Admin shell (SRS 4.1.3): data-dense, desktop-first content area, but the
+ * nav itself is now responsive — a persistent sidebar at lg+ and an
+ * off-canvas drawer below that, so the Admin portal is usable on a phone or
+ * tablet rather than only ever a full desktop viewport.
  */
 export function AdminShell({
   children,
@@ -60,92 +60,102 @@ export function AdminShell({
   const pathname = usePathname();
   const [navOpen, setNavOpen] = useState(false);
 
+  // Close the drawer on Escape while it's open.
+  useEffect(() => {
+    if (!navOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setNavOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [navOpen]);
+
   const nav = (
-    <>
-      <nav className="flex-1 space-y-1 p-3">
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-          const active = pathname === href || pathname.startsWith(`${href}/`);
-          return (
-            <Link
-              key={href}
-              href={href}
-              onClick={() => setNavOpen(false)}
-              className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                active
-                  ? "bg-primary text-primary-foreground"
-                  : "text-foreground/80 hover:bg-background",
-              )}
-            >
-              <Icon size={18} strokeWidth={2} />
-              {label}
-            </Link>
-          );
-        })}
-      </nav>
-      <div className="flex items-center justify-between border-t border-border p-4">
-        <span className="text-xs text-muted">{ROLE_LABEL[role]}</span>
-        <LogoutButton />
-      </div>
-    </>
+    <nav aria-label="Admin navigation" className="flex-1 space-y-1 p-3">
+      {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+        const active = pathname === href || pathname.startsWith(`${href}/`);
+        return (
+          <Link
+            key={href}
+            href={href}
+            onClick={() => setNavOpen(false)}
+            className={cn(
+              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+              FOCUS_RING,
+              active
+                ? "bg-primary text-primary-foreground"
+                : "text-foreground/80 hover:bg-background",
+            )}
+          >
+            <Icon size={18} strokeWidth={2} />
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 
   return (
     <div className="flex min-h-screen">
       <InactivityLogout />
 
-      {/* Desktop sidebar — persistent, lg and up */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-surface lg:flex">
-        <div className="flex h-16 items-center border-b border-border px-6">
-          <span className="text-lg font-semibold text-primary">AG HR</span>
-        </div>
-        {nav}
-      </aside>
-
-      {/* Mobile/tablet drawer — off-canvas, toggled by the header button */}
+      {/* Backdrop — mobile/tablet only, shown while the drawer is open */}
       {navOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div
-            className="absolute inset-0 bg-black/40"
-            onClick={() => setNavOpen(false)}
-            aria-hidden="true"
-          />
-          <aside className="relative flex h-full w-72 max-w-[80vw] flex-col border-r border-border bg-surface shadow-lg">
-            <div className="flex h-16 items-center justify-between border-b border-border px-6">
-              <span className="text-lg font-semibold text-primary">AG HR</span>
-              <button
-                type="button"
-                onClick={() => setNavOpen(false)}
-                aria-label="Close menu"
-                className="rounded-lg p-1.5 text-foreground/70 hover:bg-background"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            {nav}
-          </aside>
-        </div>
+        <div
+          className="fixed inset-0 z-30 bg-foreground/40 lg:hidden"
+          onClick={() => setNavOpen(false)}
+          aria-hidden="true"
+        />
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top bar — hamburger only on mobile/tablet, bell always shown here (once) */}
-        <div className="flex h-14 items-center justify-between border-b border-border bg-surface px-4 lg:h-16 lg:justify-end lg:px-8">
+      <aside
+        id="admin-sidebar"
+        className={cn(
+          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border bg-surface transition-transform duration-200 ease-out",
+          "lg:static lg:translate-x-0",
+          navOpen ? "translate-x-0" : "-translate-x-full",
+        )}
+      >
+        <div className="flex h-16 items-center justify-between border-b border-border px-6">
+          <span className="text-lg font-semibold text-primary">AG HR</span>
+          <button
+            type="button"
+            onClick={() => setNavOpen(false)}
+            className={cn("rounded-lg p-1.5 text-muted hover:bg-background lg:hidden", FOCUS_RING)}
+            aria-label="Close navigation"
+          >
+            <X size={20} />
+          </button>
+        </div>
+        {nav}
+        <div className="flex items-center justify-between border-t border-border p-4">
+          <span className="text-xs text-muted">{ROLE_LABEL[role]}</span>
+          <LogoutButton />
+        </div>
+      </aside>
+
+      <div className="flex min-h-screen flex-1 flex-col bg-background">
+        {/* Mobile/tablet top bar — hidden at lg where the sidebar is persistent */}
+        <div className="flex h-14 items-center justify-between border-b border-border bg-surface px-4 lg:hidden">
           <button
             type="button"
             onClick={() => setNavOpen(true)}
-            aria-label="Open menu"
-            className="rounded-lg p-1.5 text-foreground/70 hover:bg-background lg:hidden"
+            className={cn("rounded-lg p-1.5 text-foreground hover:bg-background", FOCUS_RING)}
+            aria-label="Open navigation"
+            aria-expanded={navOpen}
+            aria-controls="admin-sidebar"
           >
             <Menu size={22} />
           </button>
-          <span className="text-base font-semibold text-primary lg:hidden">
-            AG HR
-          </span>
+          <span className="text-base font-semibold text-primary">AG HR</span>
           <NotificationBell profileId={profileId} />
         </div>
 
-        <main className="flex-1 bg-background">
-          <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="flex-1">
+          <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+            <div className="mb-6 hidden justify-end lg:flex">
+              <NotificationBell profileId={profileId} />
+            </div>
             {children}
           </div>
         </main>

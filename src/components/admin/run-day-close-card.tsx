@@ -64,8 +64,8 @@ export function RunDayCloseCard() {
             onChange={(e) => setWorkDate(e.target.value)}
           />
         </div>
-        <Button onClick={handleRun} disabled={loading}>
-          {loading ? "Running…" : "Run day-close"}
+        <Button onClick={handleRun} loading={loading}>
+          Run day-close
         </Button>
       </div>
     </Card>

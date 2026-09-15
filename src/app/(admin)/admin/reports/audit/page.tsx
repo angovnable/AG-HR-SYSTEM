@@ -59,10 +59,7 @@ export default async function AuditTrailPage({
 
   return (
     <div className="space-y-6">
-      <Link
-        href="/admin/reports"
-        className="flex items-center gap-1.5 text-sm text-primary"
-      >
+      <Link href="/admin/reports" className="flex items-center gap-1.5 text-sm text-primary">
         <ArrowLeft size={14} />
         Back to reports
       </Link>
@@ -120,17 +117,15 @@ export default async function AuditTrailPage({
             ))}
           </select>
         </div>
-        <button
-          type="submit"
-          className="h-9 rounded-lg border border-border px-3 text-sm font-medium"
-        >
+        <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm font-medium">
           Filter
         </button>
       </form>
 
-      <Card className="overflow-hidden p-0">
+      {/* Table — md and up */}
+      <Card className="hidden overflow-hidden p-0 md:block">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-sm">
+          <table className="w-full text-sm">
             <thead className="border-b border-border bg-background text-left text-xs uppercase text-muted">
               <tr>
                 <th className="px-4 py-3 font-medium">When</th>
@@ -142,10 +137,7 @@ export default async function AuditTrailPage({
             </thead>
             <tbody>
               {entries?.map((entry) => (
-                <tr
-                  key={entry.id}
-                  className="border-b border-border align-top last:border-0"
-                >
+                <tr key={entry.id} className="border-b border-border align-top last:border-0">
                   <td className="whitespace-nowrap px-4 py-3 text-muted">
                     {new Date(entry.created_at).toLocaleString(undefined, {
                       month: "short",
@@ -155,18 +147,11 @@ export default async function AuditTrailPage({
                     })}
                   </td>
                   <td className="px-4 py-3 font-medium">
-                    {(entry.profiles as unknown as { full_name: string } | null)
-                      ?.full_name ?? "—"}
+                    {(entry.profiles as unknown as { full_name: string } | null)?.full_name ?? "—"}
                   </td>
-                  <td className="px-4 py-3">
-                    {ACTION_LABEL[entry.action] ?? entry.action}
-                  </td>
-                  <td className="px-4 py-3 text-muted">
-                    {entry.reason ?? "—"}
-                  </td>
-                  <td className="px-4 py-3 text-muted">
-                    {formatMetadata(entry.metadata)}
-                  </td>
+                  <td className="px-4 py-3">{ACTION_LABEL[entry.action] ?? entry.action}</td>
+                  <td className="px-4 py-3 text-muted">{entry.reason ?? "—"}</td>
+                  <td className="px-4 py-3 text-muted">{formatMetadata(entry.metadata)}</td>
                 </tr>
               ))}
               {entries?.length === 0 && (
@@ -180,6 +165,33 @@ export default async function AuditTrailPage({
           </table>
         </div>
       </Card>
+
+      {/* Card list — below md */}
+      <div className="space-y-3 md:hidden">
+        {entries?.map((entry) => (
+          <Card key={entry.id} className="space-y-2">
+            <div className="flex items-start justify-between gap-3">
+              <p className="font-medium">{ACTION_LABEL[entry.action] ?? entry.action}</p>
+              <p className="shrink-0 text-xs text-muted">
+                {new Date(entry.created_at).toLocaleString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </p>
+            </div>
+            <p className="text-sm text-muted">
+              {(entry.profiles as unknown as { full_name: string } | null)?.full_name ?? "—"}
+            </p>
+            {entry.reason && <p className="text-sm text-muted">Reason: {entry.reason}</p>}
+            <p className="text-sm text-muted">{formatMetadata(entry.metadata)}</p>
+          </Card>
+        ))}
+        {entries?.length === 0 && (
+          <Card className="py-8 text-center text-muted">No audit entries for this filter.</Card>
+        )}
+      </div>
     </div>
   );
 }

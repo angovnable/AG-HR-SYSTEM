@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
-import { MonthPickerForm } from "@/components/employee/month-picker-form";
+import { InfoTooltip } from "@/components/ui/info-tooltip";
 
 function monthBounds(monthParam?: string) {
   const now = new Date();
@@ -17,6 +17,27 @@ function monthBounds(monthParam?: string) {
   };
 }
 
+/** SRS 4.1.2, Heuristic 10 — Help and documentation: the actual rule
+ *  behind a deduction, not just its label and amount. */
+function explainDeduction(d: {
+  deduction_type: string;
+  hours_late: number | null;
+  adjustment_reason: string | null;
+}): string {
+  switch (d.deduction_type) {
+    case "late":
+      return `Recorded because you clocked in ${d.hours_late ?? "some"} hour(s) after your work location's start time, past its grace period. Late deductions are charged per hour at your organization's rate.`;
+    case "absent":
+      return "Recorded because no clock-in was found for this day and no approved leave covered it.";
+    case "manual":
+      return d.adjustment_reason
+        ? `Added manually by an administrator. Reason given: "${d.adjustment_reason}"`
+        : "Added manually by an administrator. No reason was recorded — ask your HR admin if you'd like more detail.";
+    default:
+      return "Ask your administrator if you're unsure why this was applied.";
+  }
+}
+
 export default async function PayslipPage({
   searchParams,
 }: {
@@ -29,7 +50,7 @@ export default async function PayslipPage({
   const supabase = await createClient();
   const { data: deductions } = await supabase
     .from("deductions")
-    .select("work_date, deduction_type, amount, hours_late, is_reversed")
+    .select("work_date, deduction_type, amount, hours_late, is_reversed, adjustment_reason")
     .eq("employee_id", profile.id)
     .gte("work_date", start)
     .lte("work_date", end)
@@ -44,7 +65,15 @@ export default async function PayslipPage({
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">Payslip</h1>
-        <MonthPickerForm month={month} />
+        <form method="get">
+          <input
+            type="month"
+            name="month"
+            defaultValue={month}
+            onChange={(e) => e.target.form?.requestSubmit()}
+            className="h-9 rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-primary"
+          />
+        </form>
       </div>
 
       {profile.base_salary == null ? (
@@ -72,11 +101,14 @@ export default async function PayslipPage({
         <p className="mb-2 text-sm font-medium">Deduction breakdown</p>
         <div className="space-y-2">
           {deductions?.map((d, i) => (
-            <Card key={i} className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium capitalize">
-                  {d.deduction_type} — {d.work_date}
-                </p>
+            <Card key={i} className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <p className="text-sm font-medium capitalize">
+                    {d.deduction_type} — {d.work_date}
+                  </p>
+                  <InfoTooltip text={explainDeduction(d)} />
+                </div>
                 {d.hours_late != null && (
                   <p className="text-xs text-muted">{d.hours_late} hour(s) late</p>
                 )}
@@ -84,7 +116,8 @@ export default async function PayslipPage({
               </div>
               <span
                 className={
-                  "text-sm font-medium " + (d.is_reversed ? "text-muted line-through" : "text-status-red")
+                  "shrink-0 text-sm font-medium " +
+                  (d.is_reversed ? "text-muted line-through" : "text-status-red")
                 }
               >
                 -KES {Number(d.amount).toLocaleString()}

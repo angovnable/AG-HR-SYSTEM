@@ -77,8 +77,8 @@ export function CompleteProfileForm() {
           configured by Admin" is also deferred — no admin-configurable
           field builder exists yet; add fields here directly until one
           does. */}
-      <Button type="submit" className="w-full" disabled={loading}>
-        {loading ? "Saving…" : "Continue"}
+      <Button type="submit" className="w-full" loading={loading}>
+        Continue
       </Button>
     </form>
   );

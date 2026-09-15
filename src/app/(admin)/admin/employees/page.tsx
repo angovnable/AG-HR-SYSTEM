@@ -18,9 +18,7 @@ export default async function EmployeesPage() {
   // already scopes this to the caller's own organization.
   const { data: employees } = await supabase
     .from("profiles")
-    .select(
-      "id, full_name, email, role, department, job_title, status, work_location_id, base_salary",
-    )
+    .select("id, full_name, email, role, department, job_title, status, work_location_id, base_salary")
     .order("full_name")
     .returns<
       {
@@ -44,7 +42,7 @@ export default async function EmployeesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold">Employees</h1>
           <p className="text-sm text-muted">
@@ -53,16 +51,17 @@ export default async function EmployeesPage() {
           </p>
         </div>
         <Link href="/admin/employees/new">
-          <Button>
+          <Button className="w-full sm:w-auto">
             <UserPlus size={16} />
             Add employee
           </Button>
         </Link>
       </div>
 
-      <Card className="overflow-hidden p-0">
+      {/* Table — md and up */}
+      <Card className="hidden overflow-hidden p-0 md:block">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-sm">
+          <table className="w-full text-sm">
             <thead className="border-b border-border bg-background text-left text-xs uppercase text-muted">
               <tr>
                 <th className="px-4 py-3 font-medium">Name</th>
@@ -76,10 +75,7 @@ export default async function EmployeesPage() {
             </thead>
             <tbody>
               {employees?.map((employee) => (
-                <tr
-                  key={employee.id}
-                  className="border-b border-border last:border-0"
-                >
+                <tr key={employee.id} className="border-b border-border last:border-0">
                   <td className="px-4 py-3">
                     <div className="font-medium">{employee.full_name}</div>
                     <div className="text-xs text-muted">{employee.email}</div>
@@ -132,6 +128,59 @@ export default async function EmployeesPage() {
           </table>
         </div>
       </Card>
+
+      {/* Card list — below md */}
+      <div className="space-y-3 md:hidden">
+        {employees?.map((employee) => (
+          <Card key={employee.id} className="space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate font-medium">{employee.full_name}</p>
+                <p className="truncate text-xs text-muted">{employee.email}</p>
+              </div>
+              <span
+                className={
+                  "shrink-0 text-sm " +
+                  (employee.status === "active" ? "text-status-green" : "text-status-red")
+                }
+              >
+                {employee.status === "active" ? "Active" : "Inactive"}
+              </span>
+            </div>
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+              <dt className="text-xs text-muted">Role</dt>
+              <dd className="text-right capitalize">{employee.role.replace("_", " ")}</dd>
+              <dt className="text-xs text-muted">Department</dt>
+              <dd className="text-right">{employee.department ?? "—"}</dd>
+              <dt className="text-xs text-muted">Work location</dt>
+              <dd className="text-right">
+                <EmployeeLocationSelect
+                  employeeId={employee.id}
+                  currentLocationId={employee.work_location_id}
+                  workLocations={workLocations ?? []}
+                />
+              </dd>
+              <dt className="text-xs text-muted">Base salary</dt>
+              <dd className="text-right">
+                <EmployeeSalaryInput
+                  employeeId={employee.id}
+                  currentSalary={employee.base_salary}
+                />
+              </dd>
+            </dl>
+            <div className="flex justify-end border-t border-border pt-3">
+              <EmployeeStatusToggle
+                employeeId={employee.id}
+                status={employee.status}
+                isSelf={employee.id === profile.id}
+              />
+            </div>
+          </Card>
+        ))}
+        {employees?.length === 0 && (
+          <Card className="py-8 text-center text-muted">No employees yet.</Card>
+        )}
+      </div>
     </div>
   );
 }

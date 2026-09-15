@@ -52,3 +52,36 @@ body {
   font-family:
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
+
+/* Status/message panels (clock-in feedback, form banners) fade and settle
+   in rather than popping — see clock-in-widget.tsx and form banners. */
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 150ms ease-out;
+}
+
+/* Respect the OS-level motion preference everywhere: press feedback,
+   hover lifts, and the fade-in above all collapse to an instant state
+   change instead of being disabled per-component. Loading states always
+   pair a spinner with a text label (see Spinner), so nothing depends on
+   motion alone to convey information. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

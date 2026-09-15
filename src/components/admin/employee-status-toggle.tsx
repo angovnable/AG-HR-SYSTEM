@@ -40,7 +40,7 @@ export function EmployeeStatusToggle({
         variant={status === "active" ? "secondary" : "primary"}
         size="md"
         onClick={handleToggle}
-        disabled={isPending}
+        loading={isPending}
       >
         {status === "active" ? "Deactivate" : "Reactivate"}
       </Button>

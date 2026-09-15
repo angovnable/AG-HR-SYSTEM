@@ -6,6 +6,7 @@ import { updateOrganizationSettings } from "@/lib/payroll/actions";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
+import { InfoTooltip } from "@/components/ui/info-tooltip";
 
 const DAYS = [
   { value: 0, label: "Sun" },
@@ -76,7 +77,10 @@ export function OrganizationSettingsForm({
         )}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <Label htmlFor="rate">Late deduction rate (KES/hour)</Label>
+            <div className="mb-1.5 flex items-center gap-1.5">
+              <Label className="mb-0" htmlFor="rate">Late deduction rate (KES/hour)</Label>
+              <InfoTooltip text="Charged per hour an employee is late past their work location's grace period. E.g. 1.5 hours late at this rate deducts 1.5x the rate from that day's pay." />
+            </div>
             <Input
               id="rate"
               type="number"
@@ -88,7 +92,10 @@ export function OrganizationSettingsForm({
             />
           </div>
           <div>
-            <Label htmlFor="days">Working days per month</Label>
+            <div className="mb-1.5 flex items-center gap-1.5">
+              <Label className="mb-0" htmlFor="days">Working days per month</Label>
+              <InfoTooltip text="Used to convert base salary into a per-day rate for absence deductions — e.g. a salary divided by 22 working days gives the amount deducted for each day absent." />
+            </div>
             <Input
               id="days"
               type="number"
@@ -124,8 +131,8 @@ export function OrganizationSettingsForm({
             selected here.
           </p>
         </div>
-        <Button type="submit" disabled={loading}>
-          {loading ? "Saving…" : "Save settings"}
+        <Button type="submit" loading={loading}>
+          Save settings
         </Button>
       </form>
     </Card>

@@ -95,8 +95,8 @@ export function AttendanceOverrideForm({
             Logged to the audit trail with your name and this reason.
           </p>
         </div>
-        <Button type="submit" className="w-full" disabled={loading}>
-          {loading ? "Saving…" : "Save override"}
+        <Button type="submit" className="w-full" loading={loading}>
+          Save override
         </Button>
       </form>
     </Card>

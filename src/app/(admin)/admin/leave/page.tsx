@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
-import { LeaveReviewActions } from "@/components/admin/leave-review-actions";
+import { LeaveBulkReview, type PendingLeaveRequest } from "@/components/admin/leave-bulk-review";
 
 export default async function AdminLeavePage() {
   const profile = await requireProfile();
@@ -16,7 +16,17 @@ export default async function AdminLeavePage() {
     .order("created_at", { ascending: false })
     .limit(100);
 
-  const pending = requests?.filter((r) => r.status === "pending") ?? [];
+  const pending: PendingLeaveRequest[] = (requests ?? [])
+    .filter((r) => r.status === "pending")
+    .map((r) => ({
+      id: r.id,
+      employeeName: (r.profiles as unknown as { full_name: string } | null)?.full_name ?? "—",
+      leaveTypeName: (r.leave_types as unknown as { name: string } | null)?.name ?? "—",
+      startDate: r.start_date,
+      endDate: r.end_date,
+      daysRequested: r.days_requested ?? 0,
+      reason: r.reason,
+    }));
   const reviewed = requests?.filter((r) => r.status !== "pending") ?? [];
 
   return (
@@ -26,33 +36,14 @@ export default async function AdminLeavePage() {
         <p className="text-sm text-muted">{pending.length} pending</p>
       </div>
 
-      <div className="space-y-2">
-        {pending.map((r) => (
-          <Card key={r.id} className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium">
-                {(r.profiles as unknown as { full_name: string } | null)?.full_name} —{" "}
-                {(r.leave_types as unknown as { name: string } | null)?.name}
-              </p>
-              <p className="text-xs text-muted">
-                {r.start_date} to {r.end_date} ({r.days_requested} working days)
-              </p>
-              <p className="text-xs text-muted">{r.reason}</p>
-            </div>
-            <LeaveReviewActions requestId={r.id} />
-          </Card>
-        ))}
-        {pending.length === 0 && (
-          <Card className="text-center text-sm text-muted">No pending requests.</Card>
-        )}
-      </div>
+      <LeaveBulkReview pending={pending} />
 
       {reviewed.length > 0 && (
         <div>
           <p className="mb-2 text-sm font-medium text-muted">Reviewed</p>
           <div className="space-y-2">
             {reviewed.map((r) => (
-              <Card key={r.id} className="flex items-center justify-between">
+              <Card key={r.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-sm font-medium">
                     {(r.profiles as unknown as { full_name: string } | null)?.full_name} —{" "}

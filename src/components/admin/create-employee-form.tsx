@@ -185,8 +185,8 @@ export function CreateEmployeeForm({
             </p>
           )}
         </div>
-        <Button type="submit" className="w-full" disabled={loading}>
-          {loading ? "Creating…" : "Create account"}
+        <Button type="submit" className="w-full" loading={loading}>
+          Create account
         </Button>
       </form>
     </Card>

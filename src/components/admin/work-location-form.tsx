@@ -7,6 +7,7 @@ import { createWorkLocation } from "@/lib/attendance/actions";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
+import { InfoTooltip } from "@/components/ui/info-tooltip";
 
 export function WorkLocationForm() {
   const router = useRouter();
@@ -34,9 +35,7 @@ export function WorkLocationForm() {
         setLocating(false);
       },
       () => {
-        setError(
-          "Couldn't get your current location. Enter coordinates manually instead.",
-        );
+        setError("Couldn't get your current location. Enter coordinates manually instead.");
         setLocating(false);
       },
       { enableHighAccuracy: true, timeout: 15_000 },
@@ -98,7 +97,7 @@ export function WorkLocationForm() {
               {locating ? "Locating…" : "Use my current location"}
             </button>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-4">
             <Input
               type="number"
               step="any"
@@ -122,9 +121,12 @@ export function WorkLocationForm() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-3 gap-4">
           <div>
-            <Label htmlFor="radius">Radius (m)</Label>
+            <div className="mb-1.5 flex items-center gap-1.5">
+              <Label className="mb-0" htmlFor="radius">Radius (m)</Label>
+              <InfoTooltip text="How far an employee can be from these coordinates and still clock in. Smaller is stricter; 100m suits a single building, larger sites may need more." />
+            </div>
             <Input
               id="radius"
               type="number"
@@ -145,7 +147,10 @@ export function WorkLocationForm() {
             />
           </div>
           <div>
-            <Label htmlFor="grace">Grace (min)</Label>
+            <div className="mb-1.5 flex items-center gap-1.5">
+              <Label className="mb-0" htmlFor="grace">Grace (min)</Label>
+              <InfoTooltip text="Minutes after Start time an employee can still clock in without being marked late. A clock-in past this window is recorded as late and may trigger a deduction." />
+            </div>
             <Input
               id="grace"
               type="number"
@@ -157,8 +162,8 @@ export function WorkLocationForm() {
           </div>
         </div>
 
-        <Button type="submit" className="w-full" disabled={loading}>
-          {loading ? "Creating…" : "Create location"}
+        <Button type="submit" className="w-full" loading={loading}>
+          Create location
         </Button>
       </form>
     </Card>

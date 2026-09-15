@@ -28,7 +28,7 @@ export function LocationStatusToggle({
     <Button
       variant={status === "active" ? "secondary" : "primary"}
       onClick={handleToggle}
-      disabled={isPending}
+      loading={isPending}
     >
       {status === "active" ? "Deactivate" : "Reactivate"}
     </Button>

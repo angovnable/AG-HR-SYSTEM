@@ -92,8 +92,8 @@ export function ChangePasswordForm() {
           onChange={(e) => setConfirm(e.target.value)}
         />
       </div>
-      <Button type="submit" className="w-full" disabled={loading}>
-        {loading ? "Saving…" : "Set new password"}
+      <Button type="submit" className="w-full" loading={loading}>
+        Set new password
       </Button>
     </form>
   );

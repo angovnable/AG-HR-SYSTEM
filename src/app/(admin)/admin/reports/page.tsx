@@ -45,9 +45,7 @@ export default async function ReportsPage({
     .gte("work_date", start)
     .lte("work_date", end);
 
-  const departmentOf = new Map(
-    (employees ?? []).map((e) => [e.id, e.department ?? "Unassigned"]),
-  );
+  const departmentOf = new Map((employees ?? []).map((e) => [e.id, e.department ?? "Unassigned"]));
   const rows = (days ?? []).map((d) => ({
     status: d.status as AttendanceStatus,
     department: departmentOf.get(d.employee_id) ?? "Unassigned",
@@ -64,42 +62,35 @@ export default async function ReportsPage({
     () => "overall",
   ).get("overall") ?? { onTime: 0, late: 0, absent: 0, onLeave: 0 };
 
-  const departmentRows = Array.from(byDepartment.entries()).sort(([a], [b]) =>
-    a.localeCompare(b),
-  );
+  const departmentRows = Array.from(byDepartment.entries()).sort(([a], [b]) => a.localeCompare(b));
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold">Reports</h1>
           <p className="text-sm text-muted">
             {start} to {end}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <form method="get" className="flex items-center gap-2">
-            <input
-              type="date"
-              name="start"
-              defaultValue={start}
-              className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
-            />
-            <span className="text-sm text-muted">to</span>
-            <input
-              type="date"
-              name="end"
-              defaultValue={end}
-              className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
-            />
-            <button
-              type="submit"
-              className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium"
-            >
-              View
-            </button>
-          </form>
-        </div>
+        <form method="get" className="flex flex-wrap items-center gap-2">
+          <input
+            type="date"
+            name="start"
+            defaultValue={start}
+            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+          />
+          <span className="text-sm text-muted">to</span>
+          <input
+            type="date"
+            name="end"
+            defaultValue={end}
+            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+          />
+          <button type="submit" className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium">
+            View
+          </button>
+        </form>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -146,12 +137,12 @@ export default async function ReportsPage({
       </div>
 
       <div>
-        <h2 className="mb-3 text-lg font-semibold">
-          Attendance trend by department
-        </h2>
-        <Card className="overflow-hidden p-0">
+        <h2 className="mb-3 text-lg font-semibold">Attendance trend by department</h2>
+
+        {/* Table — md and up */}
+        <Card className="hidden overflow-hidden p-0 md:block">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[700px] text-sm">
+            <table className="w-full text-sm">
               <thead className="border-b border-border bg-background text-left text-xs uppercase text-muted">
                 <tr>
                   <th className="px-4 py-3 font-medium">Department</th>
@@ -159,33 +150,23 @@ export default async function ReportsPage({
                   <th className="px-4 py-3 font-medium text-right">Late</th>
                   <th className="px-4 py-3 font-medium text-right">Absent</th>
                   <th className="px-4 py-3 font-medium text-right">On leave</th>
-                  <th className="px-4 py-3 font-medium text-right">
-                    Attendance rate
-                  </th>
+                  <th className="px-4 py-3 font-medium text-right">Attendance rate</th>
                 </tr>
               </thead>
               <tbody>
                 {departmentRows.map(([department, counts]) => (
-                  <tr
-                    key={department}
-                    className="border-b border-border last:border-0"
-                  >
+                  <tr key={department} className="border-b border-border last:border-0">
                     <td className="px-4 py-3 font-medium">{department}</td>
                     <td className="px-4 py-3 text-right">{counts.onTime}</td>
                     <td className="px-4 py-3 text-right">{counts.late}</td>
                     <td className="px-4 py-3 text-right">{counts.absent}</td>
                     <td className="px-4 py-3 text-right">{counts.onLeave}</td>
-                    <td className="px-4 py-3 text-right">
-                      {attendanceRate(counts)}%
-                    </td>
+                    <td className="px-4 py-3 text-right">{attendanceRate(counts)}%</td>
                   </tr>
                 ))}
                 {departmentRows.length === 0 && (
                   <tr>
-                    <td
-                      colSpan={6}
-                      className="px-4 py-8 text-center text-muted"
-                    >
+                    <td colSpan={6} className="px-4 py-8 text-center text-muted">
                       No attendance recorded for this range.
                     </td>
                   </tr>
@@ -194,13 +175,46 @@ export default async function ReportsPage({
             </table>
           </div>
         </Card>
+
+        {/* Card list — below md */}
+        <div className="space-y-3 md:hidden">
+          {departmentRows.map(([department, counts]) => (
+            <Card key={department} className="space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="font-medium">{department}</p>
+                <span className="text-sm text-muted">{attendanceRate(counts)}% rate</span>
+              </div>
+              <dl className="grid grid-cols-4 gap-2 text-center text-sm">
+                <div>
+                  <dt className="text-xs text-muted">On time</dt>
+                  <dd>{counts.onTime}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted">Late</dt>
+                  <dd>{counts.late}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted">Absent</dt>
+                  <dd>{counts.absent}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted">On leave</dt>
+                  <dd>{counts.onLeave}</dd>
+                </div>
+              </dl>
+            </Card>
+          ))}
+          {departmentRows.length === 0 && (
+            <Card className="py-8 text-center text-muted">No attendance recorded for this range.</Card>
+          )}
+        </div>
       </div>
 
       <div>
-        <h2 className="mb-3 text-lg font-semibold">
-          Individual attendance trend
-        </h2>
-        <Card className="overflow-hidden p-0">
+        <h2 className="mb-3 text-lg font-semibold">Individual attendance trend</h2>
+
+        {/* Table — md and up */}
+        <Card className="hidden overflow-hidden p-0 md:block">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="border-b border-border bg-background text-left text-xs uppercase text-muted">
@@ -212,13 +226,8 @@ export default async function ReportsPage({
               </thead>
               <tbody>
                 {employees?.map((employee) => (
-                  <tr
-                    key={employee.id}
-                    className="border-b border-border last:border-0"
-                  >
-                    <td className="px-4 py-3 font-medium">
-                      {employee.full_name}
-                    </td>
+                  <tr key={employee.id} className="border-b border-border last:border-0">
+                    <td className="px-4 py-3 font-medium">{employee.full_name}</td>
                     <td className="px-4 py-3">{employee.department ?? "—"}</td>
                     <td className="px-4 py-3 text-right">
                       <Link
@@ -232,10 +241,7 @@ export default async function ReportsPage({
                 ))}
                 {employees?.length === 0 && (
                   <tr>
-                    <td
-                      colSpan={3}
-                      className="px-4 py-8 text-center text-muted"
-                    >
+                    <td colSpan={3} className="px-4 py-8 text-center text-muted">
                       No employees yet.
                     </td>
                   </tr>
@@ -244,6 +250,27 @@ export default async function ReportsPage({
             </table>
           </div>
         </Card>
+
+        {/* Card list — below md */}
+        <div className="space-y-3 md:hidden">
+          {employees?.map((employee) => (
+            <Card key={employee.id} className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate font-medium">{employee.full_name}</p>
+                <p className="truncate text-xs text-muted">{employee.department ?? "—"}</p>
+              </div>
+              <Link
+                href={`/admin/reports/employee/${employee.id}?start=${start}&end=${end}`}
+                className="shrink-0 text-sm text-primary underline"
+              >
+                View trend
+              </Link>
+            </Card>
+          ))}
+          {employees?.length === 0 && (
+            <Card className="py-8 text-center text-muted">No employees yet.</Card>
+          )}
+        </div>
       </div>
     </div>
   );

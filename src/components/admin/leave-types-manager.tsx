@@ -67,8 +67,8 @@ export function LeaveTypesManager({
             required
           />
         </div>
-        <Button type="submit" disabled={loading}>
-          {loading ? "Adding…" : "Add"}
+        <Button type="submit" loading={loading}>
+          Add
         </Button>
       </form>
     </Card>

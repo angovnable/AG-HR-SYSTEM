@@ -149,8 +149,9 @@ export function ClockInWidget({
 
       {message && (
         <p
+          key={message.text}
           className={
-            "w-full rounded-lg px-3 py-2 text-center text-sm " +
+            "w-full animate-fade-in-up rounded-lg px-3 py-2 text-center text-sm " +
             (message.tone === "success"
               ? "bg-status-green-bg text-status-green"
               : message.tone === "error"
@@ -173,7 +174,8 @@ export function ClockInWidget({
         size="lg"
         className="w-full"
         onClick={handleClock}
-        disabled={loading || !locationName}
+        loading={loading}
+        disabled={!locationName}
       >
         {loading
           ? "Getting your location…"

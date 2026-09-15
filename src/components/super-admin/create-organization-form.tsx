@@ -111,8 +111,8 @@ export function CreateOrganizationForm() {
             />
           </div>
         </div>
-        <Button type="submit" className="w-full" disabled={loading}>
-          {loading ? "Creating…" : "Create organization"}
+        <Button type="submit" className="w-full" loading={loading}>
+          Create organization
         </Button>
       </form>
     </Card>

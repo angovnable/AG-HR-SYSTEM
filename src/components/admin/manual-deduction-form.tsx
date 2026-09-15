@@ -78,8 +78,8 @@ export function ManualDeductionForm({ employeeId }: { employeeId: string }) {
             onChange={(e) => setReason(e.target.value)}
           />
         </div>
-        <Button type="submit" disabled={loading}>
-          {loading ? "Saving…" : "Add deduction"}
+        <Button type="submit" loading={loading}>
+          Add deduction
         </Button>
       </form>
     </Card>

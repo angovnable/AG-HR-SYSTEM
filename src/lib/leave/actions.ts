@@ -116,6 +116,39 @@ export async function reviewLeaveRequest(input: {
   return { ok: true };
 }
 
+/**
+ * Bulk counterpart to reviewLeaveRequest (Heuristic 7 — Flexibility and
+ * efficiency of use). Reuses the same per-request logic — role check,
+ * pending-only guard, retroactive exemption on approval — so a bulk
+ * approve behaves identically to approving each request one at a time.
+ * No shared comment: bulk is for routine, uncontested requests; anything
+ * that needs a comment should be reviewed individually.
+ */
+export async function bulkReviewLeaveRequests(input: {
+  requestIds: string[];
+  decision: "approved" | "rejected";
+}): Promise<{ ok: true } | { ok: false; error: string; failedIds: string[] }> {
+  const failedIds: string[] = [];
+
+  for (const requestId of input.requestIds) {
+    const result = await reviewLeaveRequest({ requestId, decision: input.decision });
+    if (!result.ok) failedIds.push(requestId);
+  }
+
+  if (failedIds.length > 0) {
+    return {
+      ok: false,
+      error:
+        failedIds.length === input.requestIds.length
+          ? "None of the selected requests could be updated — they may have already been reviewed."
+          : `${failedIds.length} of ${input.requestIds.length} selected request(s) couldn't be updated — they may have already been reviewed.`,
+      failedIds,
+    };
+  }
+
+  return { ok: true };
+}
+
 async function applyRetroactiveLeaveExemption(params: {
   employeeId: string;
   startDate: string;
