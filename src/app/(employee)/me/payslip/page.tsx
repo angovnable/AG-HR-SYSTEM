@@ -2,7 +2,6 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
 import { InfoTooltip } from "@/components/ui/info-tooltip";
-import { PayslipMonthFilter } from "@/components/employee/payslip-month-filter";
 
 function monthBounds(monthParam?: string) {
   const now = new Date();
@@ -66,7 +65,15 @@ export default async function PayslipPage({
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">Payslip</h1>
-        <PayslipMonthFilter month={month} />
+        <form method="get">
+          <input
+            type="month"
+            name="month"
+            defaultValue={month}
+            onChange={(e) => e.target.form?.requestSubmit()}
+            className="h-9 rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-primary"
+          />
+        </form>
       </div>
 
       {profile.base_salary == null ? (
