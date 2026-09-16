@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 import { OrganizationSettingsForm } from "@/components/admin/organization-settings-form";
 import { RunDayCloseCard } from "@/components/admin/run-day-close-card";
+import { CheckExpiringDocumentsCard } from "@/components/admin/check-expiring-documents-card";
 import { LeaveTypesManager } from "@/components/admin/leave-types-manager";
 import { HolidaysManager } from "@/components/admin/holidays-manager";
 import { Card } from "@/components/ui/card";
@@ -15,7 +16,7 @@ export default async function SettingsPage() {
   const supabase = await createClient();
   const { data: settings } = await supabase
     .from("organization_settings")
-    .select("late_deduction_rate_kes_per_hour, working_days_per_month, working_days_of_week")
+    .select("late_deduction_rate_kes_per_hour, working_days_per_month, working_days_of_week, document_expiry_alert_days")
     .eq("organization_id", profile.organization_id)
     .single();
 
@@ -52,6 +53,7 @@ export default async function SettingsPage() {
             lateDeductionRateKesPerHour: settings.late_deduction_rate_kes_per_hour,
             workingDaysPerMonth: settings.working_days_per_month,
             workingDaysOfWeek: settings.working_days_of_week,
+            documentExpiryAlertDays: settings.document_expiry_alert_days,
           }}
         />
       )}
@@ -70,6 +72,13 @@ export default async function SettingsPage() {
           Work locations — start time, grace period, geofence radius
         </Link>
         <Link
+          href="/admin/documents"
+          className="flex items-center gap-2 text-sm text-primary underline"
+        >
+          <ScrollText size={14} />
+          Documents — org-wide view of upcoming document/contract expiries
+        </Link>
+        <Link
           href="/admin/reports/audit"
           className="flex items-center gap-2 text-sm text-primary underline"
         >
@@ -78,7 +87,12 @@ export default async function SettingsPage() {
         </Link>
       </Card>
 
-      {profile.role === "super_admin" && <RunDayCloseCard />}
+      {profile.role === "super_admin" && (
+        <>
+          <RunDayCloseCard />
+          <CheckExpiringDocumentsCard />
+        </>
+      )}
     </div>
   );
 }

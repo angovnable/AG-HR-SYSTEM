@@ -49,17 +49,21 @@ export async function updateEmployeeSalary(
   return { ok: true };
 }
 
-/** The Admin-configurable rate/working-days knobs behind FR-PAY-02/04. */
+/** The Admin-configurable rate/working-days/document-expiry knobs behind FR-PAY-02/04 and FR-DOC-04. */
 export async function updateOrganizationSettings(input: {
   lateDeductionRateKesPerHour: number;
   workingDaysPerMonth: number;
   workingDaysOfWeek: number[];
+  documentExpiryAlertDays: number;
 }): Promise<ActionResult> {
   const requester = await requireProfile();
   requireRole(requester, ["org_admin", "hr_admin", "super_admin"]);
 
   if (input.workingDaysOfWeek.length === 0) {
     return { ok: false, error: "Select at least one working day." };
+  }
+  if (!Number.isInteger(input.documentExpiryAlertDays) || input.documentExpiryAlertDays <= 0) {
+    return { ok: false, error: "Enter a valid number of days for the expiry alert window." };
   }
 
   const supabase = await createClient();
@@ -69,11 +73,13 @@ export async function updateOrganizationSettings(input: {
       late_deduction_rate_kes_per_hour: input.lateDeductionRateKesPerHour,
       working_days_per_month: input.workingDaysPerMonth,
       working_days_of_week: input.workingDaysOfWeek,
+      document_expiry_alert_days: input.documentExpiryAlertDays,
     })
     .eq("organization_id", requester.organization_id);
 
   if (error) return { ok: false, error: error.message };
   revalidatePath("/admin/settings");
+  revalidatePath("/admin/documents");
   return { ok: true };
 }
 

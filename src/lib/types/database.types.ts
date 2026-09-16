@@ -431,6 +431,64 @@ export type Database = {
           },
         ]
       }
+      employee_documents: {
+        Row: {
+          document_type: string
+          expiry_alert_sent_at: string | null
+          expiry_date: string | null
+          file_path: string
+          id: string
+          organization_id: string
+          profile_id: string
+          uploaded_at: string
+          uploaded_by: string
+        }
+        Insert: {
+          document_type: string
+          expiry_alert_sent_at?: string | null
+          expiry_date?: string | null
+          file_path: string
+          id?: string
+          organization_id: string
+          profile_id: string
+          uploaded_at?: string
+          uploaded_by: string
+        }
+        Update: {
+          document_type?: string
+          expiry_alert_sent_at?: string | null
+          expiry_date?: string | null
+          file_path?: string
+          id?: string
+          organization_id?: string
+          profile_id?: string
+          uploaded_at?: string
+          uploaded_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employee_documents_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_documents_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_documents_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       leave_requests: {
         Row: {
           admin_comment: string | null
@@ -655,6 +713,7 @@ export type Database = {
       organization_settings: {
         Row: {
           created_at: string
+          document_expiry_alert_days: number
           late_deduction_rate_kes_per_hour: number
           organization_id: string
           updated_at: string
@@ -663,6 +722,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          document_expiry_alert_days?: number
           late_deduction_rate_kes_per_hour?: number
           organization_id: string
           updated_at?: string
@@ -671,6 +731,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          document_expiry_alert_days?: number
           late_deduction_rate_kes_per_hour?: number
           organization_id?: string
           updated_at?: string
@@ -760,6 +821,7 @@ export type Database = {
         Row: {
           base_salary: number | null
           contract_end_date: string | null
+          contract_expiry_alert_sent_at: string | null
           contract_start_date: string | null
           created_at: string
           department: string | null
@@ -787,6 +849,7 @@ export type Database = {
         Insert: {
           base_salary?: number | null
           contract_end_date?: string | null
+          contract_expiry_alert_sent_at?: string | null
           contract_start_date?: string | null
           created_at?: string
           department?: string | null
@@ -814,6 +877,7 @@ export type Database = {
         Update: {
           base_salary?: number | null
           contract_end_date?: string | null
+          contract_expiry_alert_sent_at?: string | null
           contract_start_date?: string | null
           created_at?: string
           department?: string | null
@@ -967,6 +1031,7 @@ export type Database = {
         Args: { p_conversation_id: string }
         Returns: boolean
       }
+      check_expiring_documents: { Args: never; Returns: Json }
       current_org_id: { Args: never; Returns: string }
       haversine_meters: {
         Args: { lat1: number; lat2: number; lon1: number; lon2: number }

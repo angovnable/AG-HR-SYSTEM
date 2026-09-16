@@ -21,6 +21,8 @@ const TYPE_ICON: Record<NotificationType, string> = {
   leave_reviewed: "🗓️",
   leave_pending: "📝",
   day_close_summary: "📊",
+  document_expiring: "📄",
+  contract_expiring: "📑",
 };
 
 /**

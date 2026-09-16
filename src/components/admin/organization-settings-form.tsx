@@ -25,12 +25,14 @@ export function OrganizationSettingsForm({
     lateDeductionRateKesPerHour: number;
     workingDaysPerMonth: number;
     workingDaysOfWeek: number[];
+    documentExpiryAlertDays: number;
   };
 }) {
   const router = useRouter();
   const [rate, setRate] = useState(String(initial.lateDeductionRateKesPerHour));
   const [days, setDays] = useState(String(initial.workingDaysPerMonth));
   const [weekDays, setWeekDays] = useState<number[]>(initial.workingDaysOfWeek);
+  const [expiryAlertDays, setExpiryAlertDays] = useState(String(initial.documentExpiryAlertDays));
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -51,6 +53,7 @@ export function OrganizationSettingsForm({
       lateDeductionRateKesPerHour: parseFloat(rate),
       workingDaysPerMonth: parseInt(days, 10),
       workingDaysOfWeek: weekDays,
+      documentExpiryAlertDays: parseInt(expiryAlertDays, 10),
     });
 
     setLoading(false);
@@ -130,6 +133,21 @@ export function OrganizationSettingsForm({
             absence — it won&apos;t mark anyone absent on a day not
             selected here.
           </p>
+        </div>
+        <div>
+          <div className="mb-1.5 flex items-center gap-1.5">
+            <Label className="mb-0" htmlFor="expiryAlertDays">Document/contract expiry alert window (days)</Label>
+            <InfoTooltip text="How far in advance to flag an expiring document or contract — on the Documents 'expiring soon' view and in the notification sent to the employee and to Admins." />
+          </div>
+          <Input
+            id="expiryAlertDays"
+            type="number"
+            min={1}
+            required
+            className="max-w-[160px]"
+            value={expiryAlertDays}
+            onChange={(e) => setExpiryAlertDays(e.target.value)}
+          />
         </div>
         <Button type="submit" loading={loading}>
           Save settings

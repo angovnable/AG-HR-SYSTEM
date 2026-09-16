@@ -37,3 +37,18 @@ select cron.schedule(
 -- on a schedule (Dashboard > Edge Functions > Schedules) that calls
 -- `select public.run_day_close();` via the Postgres connection instead —
 -- the function itself doesn't care which mechanism invokes it.
+
+-- ---------------------------------------------------------------------
+-- Phase 9 — check_expiring_documents() (see 0012_document_management.sql).
+-- Once a day is enough: the function's own alert-once guard
+-- (expiry_alert_sent_at / contract_expiry_alert_sent_at) makes more
+-- frequent runs pointless, not just wasteful. Runs shortly after
+-- run-day-close so both jobs land in the same off-hours window.
+-- ---------------------------------------------------------------------
+select cron.schedule(
+  'check-expiring-documents',
+  '30 0 * * *',
+  $$select public.check_expiring_documents();$$
+);
+
+-- To unschedule: select cron.unschedule('check-expiring-documents');

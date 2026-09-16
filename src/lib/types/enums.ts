@@ -33,8 +33,11 @@
  *                      check constraint to add 'on_leave')
  *   DeductionType    - deductions.deduction_type    - 0004_payroll.sql
  *   ConversationType - conversations.type           - 0006_messaging.sql
- *   NotificationType - notifications.type           - 0006_messaging.sql
+ *   NotificationType - notifications.type           - 0006_messaging.sql,
+ *                      widened by 0012_document_management.sql to add
+ *                      'document_expiring'/'contract_expiring'
  *   EmploymentType   - profiles.employment_type      - 0011_org_structure.sql
+ *   DocumentType     - employee_documents.document_type - 0012_document_management.sql
  */
 
 export type Role = "super_admin" | "org_admin" | "hr_admin" | "employee";
@@ -53,6 +56,31 @@ export type NotificationType =
   | "deduction_applied"
   | "leave_reviewed"
   | "leave_pending"
-  | "day_close_summary";
+  | "day_close_summary"
+  | "document_expiring"
+  | "contract_expiring";
 
 export type EmploymentType = "permanent" | "contract" | "probation" | "intern";
+
+/** hr_admin/org_admin-only even to view — see employee_documents' comment
+ *  in 0012_document_management.sql for why 'warning_letter' is singled out. */
+export const RESTRICTED_DOCUMENT_TYPES = ["warning_letter"] as const;
+
+export type DocumentType =
+  | "id_passport"
+  | "certificate"
+  | "contract"
+  | "appointment_letter"
+  | "payslip"
+  | "warning_letter"
+  | "other";
+
+export const DOCUMENT_TYPE_LABEL: Record<DocumentType, string> = {
+  id_passport: "ID / Passport",
+  certificate: "Certificate",
+  contract: "Contract",
+  appointment_letter: "Appointment letter",
+  payslip: "Payslip",
+  warning_letter: "Warning letter",
+  other: "Other",
+};

@@ -4,8 +4,9 @@ import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 import { EmployeeOrgInfoForm } from "@/components/admin/employee-org-info-form";
+import { EmployeeDocumentsManager } from "@/components/admin/employee-documents-manager";
 import { Card } from "@/components/ui/card";
-import type { EmploymentType, Role, RowStatus } from "@/lib/types/enums";
+import type { DocumentType, EmploymentType, Role, RowStatus } from "@/lib/types/enums";
 
 export default async function EmployeeDetailPage({
   params,
@@ -63,6 +64,21 @@ export default async function EmployeeDetailPage({
     .order("full_name")
     .returns<{ id: string; full_name: string; status: RowStatus }[]>();
 
+  const { data: documents } = await supabase
+    .from("employee_documents")
+    .select("id, document_type, file_path, expiry_date, uploaded_at")
+    .eq("profile_id", id)
+    .order("uploaded_at", { ascending: false })
+    .returns<
+      {
+        id: string;
+        document_type: DocumentType;
+        file_path: string;
+        expiry_date: string | null;
+        uploaded_at: string;
+      }[]
+    >();
+
   return (
     <div className="mx-auto max-w-lg space-y-6">
       <div>
@@ -93,6 +109,12 @@ export default async function EmployeeDetailPage({
           }}
         />
       </Card>
+
+      <EmployeeDocumentsManager
+        employeeId={employee.id}
+        organizationId={profile.organization_id}
+        documents={documents ?? []}
+      />
     </div>
   );
 }
