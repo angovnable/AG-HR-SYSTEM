@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
+  Building2,
   MapPin,
   Wallet,
   CalendarDays,
@@ -24,6 +25,7 @@ import type { Role } from "@/lib/types/enums";
 const NAV_ITEMS = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/employees", label: "Employees", icon: Users },
+  { href: "/admin/departments", label: "Departments", icon: Building2 },
   { href: "/admin/locations", label: "Work Locations", icon: MapPin },
   { href: "/admin/payroll", label: "Payroll", icon: Wallet },
   { href: "/admin/leave", label: "Leave", icon: CalendarDays },

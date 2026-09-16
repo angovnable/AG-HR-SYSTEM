@@ -386,6 +386,51 @@ export type Database = {
           },
         ]
       }
+      departments: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          organization_id: string
+          parent_department_id: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          organization_id: string
+          parent_department_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          organization_id?: string
+          parent_department_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "departments_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "departments_parent_department_id_fkey"
+            columns: ["parent_department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       leave_requests: {
         Row: {
           admin_comment: string | null
@@ -666,12 +711,61 @@ export type Database = {
         }
         Relationships: []
       }
+      positions: {
+        Row: {
+          created_at: string
+          department_id: string
+          id: string
+          organization_id: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          department_id: string
+          id?: string
+          organization_id: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          department_id?: string
+          id?: string
+          organization_id?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "positions_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "positions_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           base_salary: number | null
+          contract_end_date: string | null
+          contract_start_date: string | null
           created_at: string
           department: string | null
+          department_id: string | null
           email: string
+          employment_type: string
           full_name: string
           id: string
           job_title: string | null
@@ -681,7 +775,9 @@ export type Database = {
           organization_id: string
           phone: string | null
           photo_url: string | null
+          position_id: string | null
           profile_completed: boolean
+          reporting_manager_id: string | null
           role: string
           status: string
           updated_at: string
@@ -690,9 +786,13 @@ export type Database = {
         }
         Insert: {
           base_salary?: number | null
+          contract_end_date?: string | null
+          contract_start_date?: string | null
           created_at?: string
           department?: string | null
+          department_id?: string | null
           email: string
+          employment_type?: string
           full_name: string
           id: string
           job_title?: string | null
@@ -702,7 +802,9 @@ export type Database = {
           organization_id: string
           phone?: string | null
           photo_url?: string | null
+          position_id?: string | null
           profile_completed?: boolean
+          reporting_manager_id?: string | null
           role: string
           status?: string
           updated_at?: string
@@ -711,9 +813,13 @@ export type Database = {
         }
         Update: {
           base_salary?: number | null
+          contract_end_date?: string | null
+          contract_start_date?: string | null
           created_at?: string
           department?: string | null
+          department_id?: string | null
           email?: string
+          employment_type?: string
           full_name?: string
           id?: string
           job_title?: string | null
@@ -723,7 +829,9 @@ export type Database = {
           organization_id?: string
           phone?: string | null
           photo_url?: string | null
+          position_id?: string | null
           profile_completed?: boolean
+          reporting_manager_id?: string | null
           role?: string
           status?: string
           updated_at?: string
@@ -732,10 +840,31 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "profiles_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "profiles_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profiles_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "positions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profiles_reporting_manager_id_fkey"
+            columns: ["reporting_manager_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
@@ -843,6 +972,7 @@ export type Database = {
         Args: { lat1: number; lat2: number; lon1: number; lon2: number }
         Returns: number
       }
+      is_direct_manager: { Args: { target_employee_id: string }; Returns: boolean }
       is_org_staff: { Args: never; Returns: boolean }
       is_super_admin: { Args: never; Returns: boolean }
       record_clock_event: {

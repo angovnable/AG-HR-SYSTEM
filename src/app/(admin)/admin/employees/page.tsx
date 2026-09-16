@@ -71,6 +71,7 @@ export default async function EmployeesPage() {
                 <th className="px-4 py-3 font-medium">Base salary</th>
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium" />
+                <th className="px-4 py-3 font-medium" />
               </tr>
             </thead>
             <tbody>
@@ -115,11 +116,19 @@ export default async function EmployeesPage() {
                       isSelf={employee.id === profile.id}
                     />
                   </td>
+                  <td className="px-4 py-3 text-right">
+                    <Link
+                      href={`/admin/employees/${employee.id}`}
+                      className="text-xs text-primary hover:underline"
+                    >
+                      Manage
+                    </Link>
+                  </td>
                 </tr>
               ))}
               {employees?.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-muted">
+                  <td colSpan={8} className="px-4 py-8 text-center text-muted">
                     No employees yet.
                   </td>
                 </tr>
@@ -168,7 +177,13 @@ export default async function EmployeesPage() {
                 />
               </dd>
             </dl>
-            <div className="flex justify-end border-t border-border pt-3">
+            <div className="flex items-center justify-between border-t border-border pt-3">
+              <Link
+                href={`/admin/employees/${employee.id}`}
+                className="text-xs text-primary hover:underline"
+              >
+                Manage
+              </Link>
               <EmployeeStatusToggle
                 employeeId={employee.id}
                 status={employee.status}

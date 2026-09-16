@@ -34,6 +34,7 @@
  *   DeductionType    - deductions.deduction_type    - 0004_payroll.sql
  *   ConversationType - conversations.type           - 0006_messaging.sql
  *   NotificationType - notifications.type           - 0006_messaging.sql
+ *   EmploymentType   - profiles.employment_type      - 0011_org_structure.sql
  */
 
 export type Role = "super_admin" | "org_admin" | "hr_admin" | "employee";
@@ -53,3 +54,5 @@ export type NotificationType =
   | "leave_reviewed"
   | "leave_pending"
   | "day_close_summary";
+
+export type EmploymentType = "permanent" | "contract" | "probation" | "intern";
