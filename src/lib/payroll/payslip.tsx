@@ -1,0 +1,223 @@
+import "server-only";
+import { renderToBuffer } from "@react-pdf/renderer";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/types/database.types";
+import { PayslipDocument, type PayslipData } from "@/lib/payroll/payslip-template";
+
+/**
+ * Phase 10 — Payslip PDF Generation (FR-PAY-01 to FR-PAY-03).
+ *
+ * This module is the one place that knows how to turn a (employee,
+ * period) pair into a stored PDF, so both the employee's own download
+ * button (payslip-actions.ts:getOrCreateMyPayslipUrl) and the admin
+ * batch action (payslip-actions.ts:bulkGeneratePayslips) call the same
+ * function rather than duplicating the render/upload/record sequence.
+ *
+ * Design notes, since this phase deliberately deviates from two things
+ * the Extension Guide's other phases established:
+ *
+ * 1. File path is DETERMINISTIC per (org, employee, period) —
+ *    `{org}/{employee}/payslip/{YYYY-MM}.pdf` — rather than the
+ *    `{timestamp}-{filename}` convention 0012's comment documents for
+ *    every other document_type. A payslip is naturally keyed by its pay
+ *    period (an employee has at most one payslip per month), so this
+ *    lets "does a payslip already exist for this period" be an exact
+ *    lookup instead of a LIKE scan, and lets regeneration be a clean
+ *    overwrite (`upsert: true`) instead of an accumulating pile of
+ *    timestamped duplicates. It reuses the same bucket, the same
+ *    employee_documents table, and the same RLS/signed-URL pattern from
+ *    Phase 9 — only the naming rule differs.
+ *
+ * 2. There is no queue/worker infrastructure anywhere in this codebase —
+ *    "background job" elsewhere (run_day_close, check_expiring_documents)
+ *    means "a SECURITY DEFINER Postgres function invoked directly from a
+ *    server action". PDF rendering can't happen in Postgres, so the
+ *    equivalent here is a server action that loops in-process (see
+ *    bulkGeneratePayslips). For realistic org sizes this comfortably
+ *    finishes inside one request; if org sizes grow enough for that to
+ *    stop being true, the next step is a real job queue — out of scope
+ *    for this phase.
+ */
+
+type DB = Database;
+type AnyServerClient = SupabaseClient<DB>;
+
+export function payslipFilePath(organizationId: string, employeeId: string, period: string): string {
+  return `${organizationId}/${employeeId}/payslip/${period}.pdf`;
+}
+
+function periodLabel(period: string): string {
+  const [year, month] = period.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-GB", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+export function periodBounds(period: string): { start: string; end: string } {
+  const [year, month] = period.split("-").map(Number);
+  const start = new Date(Date.UTC(year, month - 1, 1));
+  const end = new Date(Date.UTC(year, month, 0));
+  return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
+}
+
+type EmployeeForPayslip = {
+  id: string;
+  organization_id: string;
+  full_name: string;
+  base_salary: number | null;
+  job_title: string | null;
+  department: string | null;
+  department_id: string | null;
+  employment_type: string | null;
+};
+
+/**
+ * Builds the data the PDF template needs for one employee/period, and
+ * renders it to a Buffer. Pure w.r.t. storage — callers decide whether
+ * (and where) to persist the result.
+ */
+export async function generatePayslipPdf(
+  supabase: AnyServerClient,
+  organizationName: string,
+  employee: EmployeeForPayslip,
+  period: string,
+): Promise<Buffer> {
+  const { start, end } = periodBounds(period);
+
+  const [{ data: deductions }, departmentName] = await Promise.all([
+    supabase
+      .from("deductions")
+      .select("work_date, deduction_type, amount, is_reversed")
+      .eq("employee_id", employee.id)
+      .gte("work_date", start)
+      .lte("work_date", end)
+      .order("work_date"),
+    resolveDepartmentName(supabase, employee),
+  ]);
+
+  const rows = deductions ?? [];
+  const totalDeductions = rows
+    .filter((d) => !d.is_reversed)
+    .reduce((sum, d) => sum + Number(d.amount), 0);
+  const baseSalary = employee.base_salary ?? 0;
+
+  const data: PayslipData = {
+    organizationName,
+    employee: {
+      fullName: employee.full_name,
+      departmentName,
+      jobTitle: employee.job_title,
+      employmentType: employee.employment_type,
+    },
+    periodLabel: periodLabel(period),
+    baseSalary,
+    deductions: rows.map((d) => ({
+      work_date: d.work_date,
+      deduction_type: d.deduction_type,
+      amount: Number(d.amount),
+      is_reversed: d.is_reversed,
+    })),
+    totalDeductions,
+    netPay: baseSalary - totalDeductions,
+    generatedAt: new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC",
+  };
+
+  return renderToBuffer(<PayslipDocument data={data} />);
+}
+
+// Phase 8 replaced the free-text `department` column with `department_id`
+// for new/edited employees, but the guide's exit criteria only requires
+// "every employee has a department" going forward, not a guaranteed
+// backfill of every historical row — so an employee with the legacy
+// free-text value and no department_id yet is still possible. Falling
+// back keeps the payslip's "Department" line from silently going blank
+// for those rows.
+async function resolveDepartmentName(
+  supabase: AnyServerClient,
+  employee: EmployeeForPayslip,
+): Promise<string | null> {
+  if (employee.department_id) {
+    const { data } = await supabase
+      .from("departments")
+      .select("name")
+      .eq("id", employee.department_id)
+      .single();
+    if (data?.name) return data.name;
+  }
+  return employee.department ?? null;
+}
+
+/**
+ * Generates (if missing) and returns the employee_documents row for one
+ * employee/period, uploading the PDF under the deterministic path above.
+ * `force` re-renders and overwrites even if a row already exists — used
+ * by admin regeneration, never by the employee-facing download path
+ * (an employee re-downloading the same period should always get back
+ * the same file, not trigger a fresh render).
+ */
+export async function ensurePayslipDocument(
+  supabase: AnyServerClient,
+  params: {
+    organizationId: string;
+    organizationName: string;
+    employee: EmployeeForPayslip;
+    period: string;
+    uploadedBy: string;
+    force?: boolean;
+  },
+): Promise<{ documentId: string; filePath: string; created: boolean }> {
+  const filePath = payslipFilePath(params.organizationId, params.employee.id, params.period);
+
+  if (!params.force) {
+    const { data: existing } = await supabase
+      .from("employee_documents")
+      .select("id, file_path")
+      .eq("file_path", filePath)
+      .maybeSingle();
+    if (existing) return { documentId: existing.id, filePath, created: false };
+  }
+
+  const pdfBuffer = await generatePayslipPdf(supabase, params.organizationName, params.employee, params.period);
+
+  const { error: uploadError } = await supabase.storage
+    .from("employee-documents")
+    .upload(filePath, pdfBuffer, { contentType: "application/pdf", upsert: true });
+  if (uploadError) throw new Error(uploadError.message);
+
+  if (params.force) {
+    // Overwrite convention for a re-generated period: replace the row's
+    // metadata rather than insert a second row against the same
+    // (now-overwritten) file_path, which is unique.
+    const { data: existing } = await supabase
+      .from("employee_documents")
+      .select("id")
+      .eq("file_path", filePath)
+      .maybeSingle();
+    if (existing) {
+      const { error } = await supabase
+        .from("employee_documents")
+        .update({ uploaded_by: params.uploadedBy, uploaded_at: new Date().toISOString() })
+        .eq("id", existing.id);
+      if (error) throw new Error(error.message);
+      return { documentId: existing.id, filePath, created: false };
+    }
+  }
+
+  const { data: inserted, error } = await supabase
+    .from("employee_documents")
+    .insert({
+      organization_id: params.organizationId,
+      profile_id: params.employee.id,
+      document_type: "payslip",
+      file_path: filePath,
+      uploaded_by: params.uploadedBy,
+      expiry_date: null,
+    })
+    .select("id")
+    .single();
+  if (error || !inserted) throw new Error(error?.message ?? "Failed to record the payslip document.");
+
+  return { documentId: inserted.id, filePath, created: true };
+}

@@ -3,6 +3,7 @@ import { Download } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
+import { BulkGeneratePayslipsButton } from "@/components/admin/bulk-generate-payslips-button";
 
 function monthBounds(monthParam?: string) {
   const now = new Date();
@@ -74,6 +75,7 @@ export default async function PayrollPage({
             <Download size={14} />
             Export CSV
           </a>
+          <BulkGeneratePayslipsButton period={month} />
         </div>
       </div>
 
