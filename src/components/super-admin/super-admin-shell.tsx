@@ -9,10 +9,17 @@ import { InactivityLogout } from "@/components/auth/inactivity-logout";
 const FOCUS_RING =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
 
-export function SuperAdminShell({ children }: { children: React.ReactNode }) {
+export function SuperAdminShell({
+  children,
+  inactivityTimeoutMinutes,
+}: {
+  children: React.ReactNode;
+  /** FR-AUTH-05 (Phase 15) — from the Super Admin's own home-org settings row, read in (super-admin)/layout.tsx. */
+  inactivityTimeoutMinutes: number;
+}) {
   return (
     <div className="flex min-h-screen flex-col">
-      <InactivityLogout />
+      <InactivityLogout timeoutMinutes={inactivityTimeoutMinutes} />
       <header className="flex h-16 items-center justify-between border-b border-border bg-surface px-4 sm:px-6 lg:px-8">
         <Link
           href="/super-admin"

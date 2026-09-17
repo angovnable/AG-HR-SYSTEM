@@ -42,15 +42,18 @@ const FOCUS_RING =
 export function EmployeeShell({
   children,
   profileId,
+  inactivityTimeoutMinutes,
 }: {
   children: React.ReactNode;
   profileId: string;
+  /** FR-AUTH-05 (Phase 15) — from organization_settings, read in (employee)/layout.tsx. */
+  inactivityTimeoutMinutes: number;
 }) {
   const pathname = usePathname();
 
   return (
     <div className="flex min-h-screen flex-col bg-background md:flex-row">
-      <InactivityLogout />
+      <InactivityLogout timeoutMinutes={inactivityTimeoutMinutes} />
 
       {/* Nav rail — tablet/desktop only */}
       <aside className="hidden w-56 flex-col border-r border-border bg-surface md:flex">

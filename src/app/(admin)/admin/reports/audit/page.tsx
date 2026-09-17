@@ -15,6 +15,10 @@ const KNOWN_ACTIONS = [
   "manual_deduction_created",
   "deduction_reversed",
   "leave_retroactive_exemption",
+  // Phase 15 — see lib/auth/mfa-actions.ts.
+  "mfa_enrolled",
+  "mfa_disabled",
+  "mfa_recovery_code_used",
 ] as const;
 
 const ACTION_LABEL: Record<string, string> = {
@@ -23,6 +27,9 @@ const ACTION_LABEL: Record<string, string> = {
   manual_deduction_created: "Manual deduction created",
   deduction_reversed: "Deduction reversed",
   leave_retroactive_exemption: "Leave retroactive exemption",
+  mfa_enrolled: "Two-factor authentication enrolled",
+  mfa_disabled: "Two-factor authentication disabled",
+  mfa_recovery_code_used: "Signed in with a backup code",
 };
 
 function formatMetadata(metadata: unknown): string {

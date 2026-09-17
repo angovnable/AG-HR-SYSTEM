@@ -1065,6 +1065,7 @@ export type Database = {
         Row: {
           created_at: string
           document_expiry_alert_days: number
+          inactivity_timeout_minutes: number
           late_deduction_rate_kes_per_hour: number
           organization_id: string
           performance_review_cycle: string
@@ -1075,6 +1076,7 @@ export type Database = {
         Insert: {
           created_at?: string
           document_expiry_alert_days?: number
+          inactivity_timeout_minutes?: number
           late_deduction_rate_kes_per_hour?: number
           organization_id: string
           performance_review_cycle?: string
@@ -1085,6 +1087,7 @@ export type Database = {
         Update: {
           created_at?: string
           document_expiry_alert_days?: number
+          inactivity_timeout_minutes?: number
           late_deduction_rate_kes_per_hour?: number
           organization_id?: string
           performance_review_cycle?: string

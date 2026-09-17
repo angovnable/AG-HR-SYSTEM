@@ -8,10 +8,14 @@ const ACTIVITY_EVENTS = ["mousedown", "keydown", "touchstart", "scroll"] as cons
 
 /**
  * FR-AUTH-05: "session expiry after a configurable period of inactivity."
- * 30 minutes is a starting default for an HR/attendance tool — not a value
- * from the SRS, which leaves the exact number up to configuration. Wrap
- * both the Admin and Employee shells with this so it applies everywhere
- * a session is live.
+ * `timeoutMinutes` comes from organization_settings.inactivity_timeout_minutes
+ * (Admin-configurable at /admin/settings as of Phase 15) — every
+ * (admin)/(employee)/(super-admin) layout is a Server Component that
+ * fetches it and passes the already-resolved number down through its
+ * shell, so there's no client-side loading gap here. The `= 30` below is
+ * only a defensive fallback if this is ever rendered without that prop —
+ * it happens to match the column's own default, but that's a convenience,
+ * not something this component depends on.
  */
 export function InactivityLogout({
   timeoutMinutes = 30,

@@ -26,6 +26,7 @@ export function OrganizationSettingsForm({
     workingDaysPerMonth: number;
     workingDaysOfWeek: number[];
     documentExpiryAlertDays: number;
+    inactivityTimeoutMinutes: number;
   };
 }) {
   const router = useRouter();
@@ -33,6 +34,7 @@ export function OrganizationSettingsForm({
   const [days, setDays] = useState(String(initial.workingDaysPerMonth));
   const [weekDays, setWeekDays] = useState<number[]>(initial.workingDaysOfWeek);
   const [expiryAlertDays, setExpiryAlertDays] = useState(String(initial.documentExpiryAlertDays));
+  const [timeoutMinutes, setTimeoutMinutes] = useState(String(initial.inactivityTimeoutMinutes));
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -54,6 +56,7 @@ export function OrganizationSettingsForm({
       workingDaysPerMonth: parseInt(days, 10),
       workingDaysOfWeek: weekDays,
       documentExpiryAlertDays: parseInt(expiryAlertDays, 10),
+      inactivityTimeoutMinutes: parseInt(timeoutMinutes, 10),
     });
 
     setLoading(false);
@@ -147,6 +150,21 @@ export function OrganizationSettingsForm({
             className="max-w-[160px]"
             value={expiryAlertDays}
             onChange={(e) => setExpiryAlertDays(e.target.value)}
+          />
+        </div>
+        <div>
+          <div className="mb-1.5 flex items-center gap-1.5">
+            <Label className="mb-0" htmlFor="timeoutMinutes">Inactivity timeout (minutes)</Label>
+            <InfoTooltip text="Signs everyone out automatically after this many minutes with no activity in the app (mouse, keyboard, or touch). Applies to Admin, Employee, and Super Admin sessions alike. FR-AUTH-05." />
+          </div>
+          <Input
+            id="timeoutMinutes"
+            type="number"
+            min={1}
+            required
+            className="max-w-[160px]"
+            value={timeoutMinutes}
+            onChange={(e) => setTimeoutMinutes(e.target.value)}
           />
         </div>
         <Button type="submit" loading={loading}>

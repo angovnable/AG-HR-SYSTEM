@@ -49,12 +49,13 @@ export async function updateEmployeeSalary(
   return { ok: true };
 }
 
-/** The Admin-configurable rate/working-days/document-expiry knobs behind FR-PAY-02/04 and FR-DOC-04. */
+/** The Admin-configurable rate/working-days/document-expiry/inactivity-timeout knobs behind FR-PAY-02/04, FR-DOC-04, and FR-AUTH-05 (Phase 15). */
 export async function updateOrganizationSettings(input: {
   lateDeductionRateKesPerHour: number;
   workingDaysPerMonth: number;
   workingDaysOfWeek: number[];
   documentExpiryAlertDays: number;
+  inactivityTimeoutMinutes: number;
 }): Promise<ActionResult> {
   const requester = await requireProfile();
   requireRole(requester, ["org_admin", "hr_admin", "super_admin"]);
@@ -65,6 +66,12 @@ export async function updateOrganizationSettings(input: {
   if (!Number.isInteger(input.documentExpiryAlertDays) || input.documentExpiryAlertDays <= 0) {
     return { ok: false, error: "Enter a valid number of days for the expiry alert window." };
   }
+  // No upper bound, matching documentExpiryAlertDays above — same
+  // "just check > 0" minimalism, not a policy judgment that any value is
+  // actually sensible.
+  if (!Number.isInteger(input.inactivityTimeoutMinutes) || input.inactivityTimeoutMinutes <= 0) {
+    return { ok: false, error: "Enter a valid number of minutes for the inactivity timeout." };
+  }
 
   const supabase = await createClient();
   const { error } = await supabase
@@ -74,6 +81,7 @@ export async function updateOrganizationSettings(input: {
       working_days_per_month: input.workingDaysPerMonth,
       working_days_of_week: input.workingDaysOfWeek,
       document_expiry_alert_days: input.documentExpiryAlertDays,
+      inactivity_timeout_minutes: input.inactivityTimeoutMinutes,
     })
     .eq("organization_id", requester.organization_id);
 

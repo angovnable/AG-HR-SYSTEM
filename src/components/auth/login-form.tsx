@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { MFA_REQUIRED_ROLES, mfaGateStatus } from "@/lib/auth/mfa";
+import type { Role } from "@/lib/types/enums";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 
@@ -52,6 +54,21 @@ export function LoginForm() {
       router.replace("/change-password");
     } else if (profile.role === "employee" && !profile.profile_completed) {
       router.replace("/complete-profile");
+    } else if (MFA_REQUIRED_ROLES.includes(profile.role as Role)) {
+      // FR-SEC-02 — mirrors requireProfile()'s server-side gate
+      // (lib/auth/session.ts), which is the check that actually enforces
+      // this; this is just an optimistic shortcut so a fresh sign-in
+      // lands on /mfa-enroll or /mfa-challenge directly instead of
+      // bouncing through /admin first.
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      const gate = mfaGateStatus(aal ?? null);
+      if (gate === "needs_enrollment") {
+        router.replace("/mfa-enroll");
+      } else if (gate === "needs_challenge") {
+        router.replace("/mfa-challenge");
+      } else {
+        router.replace("/admin");
+      }
     } else if (profile.role === "employee") {
       router.replace("/me");
     } else {

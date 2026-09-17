@@ -25,3 +25,25 @@ enable_signup = false
 
 [auth.email]
 enable_confirmations = false
+
+# Phase 15 — FR-SEC-01/02. TOTP is free and enabled on every Supabase
+# project by default, but local `supabase start` needs it explicit.
+# max_enrolled_factors stays at the CLI default (10); this app only ever
+# enrolls one TOTP factor per user (mfa-enroll-flow.tsx unenrolls any
+# stale unverified factor before enrolling a new one) plus, once
+# supported, one recovery-code factor.
+[auth.mfa]
+max_enrolled_factors = 10
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+# Recovery codes (the "backup codes" in FR-SEC-01) are a newer,
+# `@experimental`-tagged supabase-js API (auth.experimental.recoveryCodes,
+# see src/lib/supabase/client.ts) with no corresponding key in this CLI's
+# config.toml schema at the time of writing — confirm with Supabase
+# whether the connected project (hosted or self-hosted GoTrue version)
+# actually supports `supabase.auth.mfa.recoveryCodes.*` before relying on
+# it in production; mfa-enroll-flow.tsx degrades gracefully (TOTP still
+# works, just without backup codes) if that call fails.

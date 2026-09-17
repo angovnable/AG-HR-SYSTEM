@@ -7,6 +7,7 @@ import { RunDayCloseCard } from "@/components/admin/run-day-close-card";
 import { CheckExpiringDocumentsCard } from "@/components/admin/check-expiring-documents-card";
 import { LeaveTypesManager } from "@/components/admin/leave-types-manager";
 import { HolidaysManager } from "@/components/admin/holidays-manager";
+import { MfaSecurityCard } from "@/components/admin/mfa-security-card";
 import { Card } from "@/components/ui/card";
 
 export default async function SettingsPage() {
@@ -16,7 +17,7 @@ export default async function SettingsPage() {
   const supabase = await createClient();
   const { data: settings } = await supabase
     .from("organization_settings")
-    .select("late_deduction_rate_kes_per_hour, working_days_per_month, working_days_of_week, document_expiry_alert_days")
+    .select("late_deduction_rate_kes_per_hour, working_days_per_month, working_days_of_week, document_expiry_alert_days, inactivity_timeout_minutes")
     .eq("organization_id", profile.organization_id)
     .single();
 
@@ -54,9 +55,13 @@ export default async function SettingsPage() {
             workingDaysPerMonth: settings.working_days_per_month,
             workingDaysOfWeek: settings.working_days_of_week,
             documentExpiryAlertDays: settings.document_expiry_alert_days,
+            inactivityTimeoutMinutes: settings.inactivity_timeout_minutes,
           }}
         />
       )}
+
+      {/* FR-SEC-02/03 (Phase 15) — the "account settings page to re-enroll/disable" */}
+      <MfaSecurityCard />
 
       <LeaveTypesManager leaveTypes={leaveTypes ?? []} />
 

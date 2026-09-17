@@ -76,10 +76,13 @@ export function AdminShell({
   children,
   role,
   profileId,
+  inactivityTimeoutMinutes,
 }: {
   children: React.ReactNode;
   role: Role;
   profileId: string;
+  /** FR-AUTH-05 (Phase 15) — from organization_settings, read in (admin)/layout.tsx. */
+  inactivityTimeoutMinutes: number;
 }) {
   const pathname = usePathname();
   const [navOpen, setNavOpen] = useState(false);
@@ -121,7 +124,7 @@ export function AdminShell({
 
   return (
     <div className="flex min-h-screen">
-      <InactivityLogout />
+      <InactivityLogout timeoutMinutes={inactivityTimeoutMinutes} />
 
       {/* Backdrop — mobile/tablet only, shown while the drawer is open */}
       {navOpen && (
