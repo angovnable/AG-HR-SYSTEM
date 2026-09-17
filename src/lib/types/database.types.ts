@@ -1451,6 +1451,128 @@ export type Database = {
           },
         ]
       }
+      training_attendance: {
+        Row: {
+          attended: boolean
+          certificate_file_path: string | null
+          created_at: string
+          id: string
+          marked_at: string | null
+          marked_by: string | null
+          organization_id: string
+          profile_id: string
+          training_id: string
+          updated_at: string
+        }
+        Insert: {
+          attended?: boolean
+          certificate_file_path?: string | null
+          created_at?: string
+          id?: string
+          marked_at?: string | null
+          marked_by?: string | null
+          organization_id: string
+          profile_id: string
+          training_id: string
+          updated_at?: string
+        }
+        Update: {
+          attended?: boolean
+          certificate_file_path?: string | null
+          created_at?: string
+          id?: string
+          marked_at?: string | null
+          marked_by?: string | null
+          organization_id?: string
+          profile_id?: string
+          training_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "training_attendance_marked_by_fkey"
+            columns: ["marked_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "training_attendance_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "training_attendance_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "training_attendance_training_id_fkey"
+            columns: ["training_id"]
+            isOneToOne: false
+            referencedRelation: "trainings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trainings: {
+        Row: {
+          cost: number | null
+          created_at: string
+          created_by: string
+          description: string | null
+          id: string
+          organization_id: string
+          scheduled_date: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          cost?: number | null
+          created_at?: string
+          created_by: string
+          description?: string | null
+          id?: string
+          organization_id: string
+          scheduled_date: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          cost?: number | null
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          id?: string
+          organization_id?: string
+          scheduled_date?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trainings_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trainings_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       work_locations: {
         Row: {
           created_at: string

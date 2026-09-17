@@ -47,6 +47,9 @@
  *   OnboardingChecklistStatus - onboarding_checklists.status - 0014_recruitment_onboarding.sql
  *                      (same 'active'/'inactive' shape as RowStatus above,
  *                      kept as its own alias for readability at call sites)
+ *   TrainingStatus   - trainings.status              - 0015_training.sql
+ *   DocumentType     - widened again by 0015_training.sql to add
+ *                      'training_certificate'
  */
 
 export type Role = "super_admin" | "org_admin" | "hr_admin" | "employee";
@@ -82,6 +85,7 @@ export type DocumentType =
   | "appointment_letter"
   | "payslip"
   | "warning_letter"
+  | "training_certificate"
   | "other";
 
 export const DOCUMENT_TYPE_LABEL: Record<DocumentType, string> = {
@@ -91,6 +95,7 @@ export const DOCUMENT_TYPE_LABEL: Record<DocumentType, string> = {
   appointment_letter: "Appointment letter",
   payslip: "Payslip",
   warning_letter: "Warning letter",
+  training_certificate: "Training certificate",
   other: "Other",
 };
 
@@ -139,3 +144,11 @@ export const APPLICATION_STATUS_ORDER: ApplicationStatus[] = [
 ];
 
 export type OnboardingChecklistStatus = RowStatus;
+
+export type TrainingStatus = "scheduled" | "completed" | "cancelled";
+
+export const TRAINING_STATUS_LABEL: Record<TrainingStatus, string> = {
+  scheduled: "Scheduled",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};

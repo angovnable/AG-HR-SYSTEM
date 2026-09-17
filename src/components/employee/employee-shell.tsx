@@ -2,7 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Clock, Wallet, CalendarDays, MessageSquare, FileText, Target, User } from "lucide-react";
+import {
+  Home,
+  Clock,
+  Wallet,
+  CalendarDays,
+  MessageSquare,
+  FileText,
+  Target,
+  GraduationCap,
+  User,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { InactivityLogout } from "@/components/auth/inactivity-logout";
@@ -15,6 +25,7 @@ const NAV_ITEMS = [
   { href: "/me/leave", label: "Leave", icon: CalendarDays },
   { href: "/me/documents", label: "Documents", icon: FileText },
   { href: "/me/performance", label: "Performance", icon: Target },
+  { href: "/me/training", label: "Training", icon: GraduationCap },
   { href: "/me/messages", label: "Messages", icon: MessageSquare },
   { href: "/me/profile", label: "Profile", icon: User },
 ];
