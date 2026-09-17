@@ -38,6 +38,10 @@
  *                      'document_expiring'/'contract_expiring'
  *   EmploymentType   - profiles.employment_type      - 0011_org_structure.sql
  *   DocumentType     - employee_documents.document_type - 0012_document_management.sql
+ *   ReviewType       - performance_reviews.review_type  - 0013_performance.sql
+ *   ReviewStatus     - performance_reviews.status        - 0013_performance.sql
+ *   KpiTargetType    - kpi_definitions.target_type       - 0013_performance.sql
+ *   ReviewCycle      - organization_settings.performance_review_cycle - 0013_performance.sql
  */
 
 export type Role = "super_admin" | "org_admin" | "hr_admin" | "employee";
@@ -84,3 +88,18 @@ export const DOCUMENT_TYPE_LABEL: Record<DocumentType, string> = {
   warning_letter: "Warning letter",
   other: "Other",
 };
+
+export type ReviewType = "self" | "manager";
+
+export type ReviewStatus = "draft" | "submitted" | "acknowledged";
+
+export type KpiTargetType = "rating" | "numeric" | "percentage" | "boolean";
+
+export const KPI_TARGET_TYPE_LABEL: Record<KpiTargetType, string> = {
+  rating: "Rating (1-5)",
+  numeric: "Numeric",
+  percentage: "Percentage",
+  boolean: "Yes / No",
+};
+
+export type ReviewCycle = "quarterly" | "annual";

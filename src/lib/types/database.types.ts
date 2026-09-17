@@ -489,6 +489,57 @@ export type Database = {
           },
         ]
       }
+      kpi_definitions: {
+        Row: {
+          created_at: string
+          department_id: string | null
+          description: string | null
+          id: string
+          name: string
+          organization_id: string
+          status: string
+          target_type: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          department_id?: string | null
+          description?: string | null
+          id?: string
+          name: string
+          organization_id: string
+          status?: string
+          target_type?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          department_id?: string | null
+          description?: string | null
+          id?: string
+          name?: string
+          organization_id?: string
+          status?: string
+          target_type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kpi_definitions_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kpi_definitions_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       leave_requests: {
         Row: {
           admin_comment: string | null
@@ -716,6 +767,7 @@ export type Database = {
           document_expiry_alert_days: number
           late_deduction_rate_kes_per_hour: number
           organization_id: string
+          performance_review_cycle: string
           updated_at: string
           working_days_of_week: number[]
           working_days_per_month: number
@@ -725,6 +777,7 @@ export type Database = {
           document_expiry_alert_days?: number
           late_deduction_rate_kes_per_hour?: number
           organization_id: string
+          performance_review_cycle?: string
           updated_at?: string
           working_days_of_week?: number[]
           working_days_per_month?: number
@@ -734,6 +787,7 @@ export type Database = {
           document_expiry_alert_days?: number
           late_deduction_rate_kes_per_hour?: number
           organization_id?: string
+          performance_review_cycle?: string
           updated_at?: string
           working_days_of_week?: number[]
           working_days_per_month?: number
@@ -771,6 +825,131 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      performance_review_scores: {
+        Row: {
+          comment: string | null
+          created_at: string
+          id: string
+          kpi_id: string
+          organization_id: string
+          review_id: string
+          score: number | null
+          updated_at: string
+        }
+        Insert: {
+          comment?: string | null
+          created_at?: string
+          id?: string
+          kpi_id: string
+          organization_id: string
+          review_id: string
+          score?: number | null
+          updated_at?: string
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string
+          id?: string
+          kpi_id?: string
+          organization_id?: string
+          review_id?: string
+          score?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "performance_review_scores_kpi_id_fkey"
+            columns: ["kpi_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_definitions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "performance_review_scores_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "performance_review_scores_review_id_fkey"
+            columns: ["review_id"]
+            isOneToOne: false
+            referencedRelation: "performance_reviews"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      performance_reviews: {
+        Row: {
+          comments: string | null
+          created_at: string
+          id: string
+          organization_id: string
+          overall_score: number | null
+          period_end: string
+          period_start: string
+          profile_id: string
+          review_type: string
+          reviewer_id: string | null
+          status: string
+          submitted_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          comments?: string | null
+          created_at?: string
+          id?: string
+          organization_id: string
+          overall_score?: number | null
+          period_end: string
+          period_start: string
+          profile_id: string
+          review_type: string
+          reviewer_id?: string | null
+          status?: string
+          submitted_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          comments?: string | null
+          created_at?: string
+          id?: string
+          organization_id?: string
+          overall_score?: number | null
+          period_end?: string
+          period_start?: string
+          profile_id?: string
+          review_type?: string
+          reviewer_id?: string | null
+          status?: string
+          submitted_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "performance_reviews_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "performance_reviews_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "performance_reviews_reviewer_id_fkey"
+            columns: ["reviewer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       positions: {
         Row: {
