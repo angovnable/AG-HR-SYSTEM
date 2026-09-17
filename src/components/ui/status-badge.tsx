@@ -12,7 +12,8 @@ export type Status =
   | "closed"
   | "scheduled"
   | "completed"
-  | "cancelled";
+  | "cancelled"
+  | "resolved"; // Phase 14 — disciplinary cases
 
 const STATUS_LABEL: Record<Status, string> = {
   on_time: "On time",
@@ -27,6 +28,7 @@ const STATUS_LABEL: Record<Status, string> = {
   scheduled: "Scheduled",
   completed: "Completed",
   cancelled: "Cancelled",
+  resolved: "Resolved",
 };
 
 // Maps every status a user will ever see, across both Attendance and Leave,
@@ -38,6 +40,7 @@ const STATUS_TONE: Record<Status, "green" | "amber" | "red"> = {
   on_leave: "green",
   open: "green",
   completed: "green",
+  resolved: "green", // Phase 14 — a resolved case is a closed/positive outcome
   late: "amber",
   pending: "amber",
   closed: "amber",
