@@ -42,6 +42,11 @@
  *   ReviewStatus     - performance_reviews.status        - 0013_performance.sql
  *   KpiTargetType    - kpi_definitions.target_type       - 0013_performance.sql
  *   ReviewCycle      - organization_settings.performance_review_cycle - 0013_performance.sql
+ *   JobPostingStatus - job_postings.status          - 0014_recruitment_onboarding.sql
+ *   ApplicationStatus- applications.status           - 0014_recruitment_onboarding.sql
+ *   OnboardingChecklistStatus - onboarding_checklists.status - 0014_recruitment_onboarding.sql
+ *                      (same 'active'/'inactive' shape as RowStatus above,
+ *                      kept as its own alias for readability at call sites)
  */
 
 export type Role = "super_admin" | "org_admin" | "hr_admin" | "employee";
@@ -103,3 +108,34 @@ export const KPI_TARGET_TYPE_LABEL: Record<KpiTargetType, string> = {
 };
 
 export type ReviewCycle = "quarterly" | "annual";
+
+export type JobPostingStatus = "open" | "closed";
+
+export type ApplicationStatus =
+  | "applied"
+  | "shortlisted"
+  | "interviewing"
+  | "offered"
+  | "rejected"
+  | "hired";
+
+export const APPLICATION_STATUS_LABEL: Record<ApplicationStatus, string> = {
+  applied: "Applied",
+  shortlisted: "Shortlisted",
+  interviewing: "Interviewing",
+  offered: "Offered",
+  rejected: "Rejected",
+  hired: "Hired",
+};
+
+/** Pipeline order shown left-to-right on the kanban-style application view. */
+export const APPLICATION_STATUS_ORDER: ApplicationStatus[] = [
+  "applied",
+  "shortlisted",
+  "interviewing",
+  "offered",
+  "hired",
+  "rejected",
+];
+
+export type OnboardingChecklistStatus = RowStatus;

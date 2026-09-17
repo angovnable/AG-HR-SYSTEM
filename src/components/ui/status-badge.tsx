@@ -7,7 +7,9 @@ export type Status =
   | "on_leave"
   | "approved"
   | "pending"
-  | "rejected";
+  | "rejected"
+  | "open"
+  | "closed";
 
 const STATUS_LABEL: Record<Status, string> = {
   on_time: "On time",
@@ -17,6 +19,8 @@ const STATUS_LABEL: Record<Status, string> = {
   approved: "Approved",
   pending: "Pending",
   rejected: "Rejected",
+  open: "Open",
+  closed: "Closed",
 };
 
 // Maps every status a user will ever see, across both Attendance and Leave,
@@ -26,8 +30,10 @@ const STATUS_TONE: Record<Status, "green" | "amber" | "red"> = {
   on_time: "green",
   approved: "green",
   on_leave: "green",
+  open: "green",
   late: "amber",
   pending: "amber",
+  closed: "amber",
   absent: "red",
   rejected: "red",
 };
