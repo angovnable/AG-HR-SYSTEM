@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -12,6 +13,8 @@ import {
   Target,
   GraduationCap,
   User,
+  MoreHorizontal,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LogoutButton } from "@/components/auth/logout-button";
@@ -29,6 +32,13 @@ const NAV_ITEMS = [
   { href: "/me/messages", label: "Messages", icon: MessageSquare },
   { href: "/me/profile", label: "Profile", icon: User },
 ];
+
+// The phone-width bottom tab bar only has room for a handful of thumb-reach
+// targets. Keep the top 4 most-used destinations there and tuck the rest
+// behind a "More" sheet so labels never get squeezed/overlapped.
+const PRIMARY_COUNT = 4;
+const PRIMARY_NAV_ITEMS = NAV_ITEMS.slice(0, PRIMARY_COUNT);
+const MORE_NAV_ITEMS = NAV_ITEMS.slice(PRIMARY_COUNT);
 
 const FOCUS_RING =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
@@ -50,6 +60,19 @@ export function EmployeeShell({
   inactivityTimeoutMinutes: number;
 }) {
   const pathname = usePathname();
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  // Close the sheet whenever the route changes (e.g. tapping a primary tab
+  // while the sheet is open). Adjusted during render, per React's guidance,
+  // rather than in an effect, to avoid an extra cascading render.
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
+    setMoreOpen(false);
+  }
+
+  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const moreActive = MORE_NAV_ITEMS.some((item) => isActive(item.href));
 
   return (
     <div className="flex min-h-screen flex-col bg-background md:flex-row">
@@ -104,14 +127,63 @@ export function EmployeeShell({
         </main>
       </div>
 
-      {/* Bottom tab bar — phone only */}
+      {/* "More" sheet — phone only, holds nav items that don't fit in the
+          bottom tab bar. Sits above the tab bar and dims the page behind it. */}
+      {moreOpen && (
+        <div className="fixed inset-0 z-40 md:hidden">
+          <button
+            type="button"
+            aria-label="Close menu"
+            className="absolute inset-0 bg-foreground/40"
+            onClick={() => setMoreOpen(false)}
+          />
+          <div className="absolute inset-x-0 bottom-16 rounded-t-2xl border-t border-border bg-surface p-4 shadow-lg">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="text-sm font-semibold text-foreground">More</span>
+              <button
+                type="button"
+                aria-label="Close menu"
+                onClick={() => setMoreOpen(false)}
+                className={cn("rounded-full p-1 text-muted hover:bg-background", FOCUS_RING)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              {MORE_NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+                const active = isActive(href);
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    onClick={() => setMoreOpen(false)}
+                    className={cn(
+                      "flex flex-col items-center gap-1.5 rounded-xl border border-border px-2 py-3 text-xs font-medium",
+                      FOCUS_RING,
+                      active
+                        ? "border-primary bg-primary/5 text-primary"
+                        : "text-foreground/80 hover:bg-background",
+                    )}
+                  >
+                    <Icon size={20} strokeWidth={2} />
+                    <span className="text-center leading-tight">{label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom tab bar — phone only. Capped at 4 primary destinations plus
+          "More" so labels always have room and never overlap. */}
       <nav
         aria-label="Employee navigation"
-        className="fixed inset-x-0 bottom-0 border-t border-border bg-surface md:hidden"
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-surface md:hidden"
       >
         <div className="mx-auto flex max-w-md items-stretch justify-between px-2">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || pathname.startsWith(`${href}/`);
+          {PRIMARY_NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+            const active = isActive(href);
             return (
               <Link
                 key={href}
@@ -127,6 +199,20 @@ export function EmployeeShell({
               </Link>
             );
           })}
+          <button
+            type="button"
+            aria-expanded={moreOpen}
+            aria-label="More navigation options"
+            onClick={() => setMoreOpen((open) => !open)}
+            className={cn(
+              "flex flex-1 flex-col items-center gap-1 py-2 text-xs font-medium",
+              FOCUS_RING,
+              moreOpen || moreActive ? "text-primary" : "text-muted",
+            )}
+          >
+            <MoreHorizontal size={20} strokeWidth={2} />
+            More
+          </button>
         </div>
       </nav>
     </div>
