@@ -42,3 +42,27 @@ export function messagePreview(message: { body: string | null; image_url: string
   if (message.image_url) return "📷 Image";
   return "";
 }
+
+/**
+ * Inbox ordering (FR-MSG-04): most recent activity first. A thread with no
+ * messages yet falls back to its creation time. Returns a new array; never
+ * mutates the input.
+ */
+export function sortByLastActivity<
+  T extends { created_at: string; last_message_at: string | null },
+>(conversations: T[]): T[] {
+  const activity = (c: T) => new Date(c.last_message_at ?? c.created_at).getTime();
+  return [...conversations].sort((a, b) => activity(b) - activity(a));
+}
+
+/**
+ * Picks the display name of the "other side" of a direct conversation from
+ * the rows returned by the conversation_people() database function. Returns
+ * undefined when the caller is the only visible participant.
+ */
+export function otherParticipantName(
+  people: { profile_id: string; full_name: string }[],
+  currentProfileId: string,
+): string | undefined {
+  return people.find((p) => p.profile_id !== currentProfileId)?.full_name;
+}

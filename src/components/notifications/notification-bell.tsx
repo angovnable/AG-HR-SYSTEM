@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Bell } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,7 @@ const TYPE_ICON: Record<NotificationType, string> = {
   day_close_summary: "📊",
   document_expiring: "📄",
   contract_expiring: "📑",
+  new_message: "💬",
 };
 
 /**
@@ -35,6 +37,16 @@ const TYPE_ICON: Record<NotificationType, string> = {
 export function NotificationBell({ profileId }: { profileId: string }) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [open, setOpen] = useState(false);
+
+  // FR-MSG-05: a message that arrives while its thread is already on screen
+  // needs no bell entry — mark it read on arrival. A ref (not a dependency)
+  // so navigating between pages doesn't tear down and re-create the
+  // Realtime subscription.
+  const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -57,7 +69,12 @@ export function NotificationBell({ profileId }: { profileId: string }) {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "notifications", filter: `profile_id=eq.${profileId}` },
         (payload) => {
-          setNotifications((prev) => [payload.new as Notification, ...prev].slice(0, 20));
+          const incoming = payload.new as Notification;
+          const viewingThread = incoming.type === "new_message" && incoming.link === pathnameRef.current;
+          setNotifications((prev) =>
+            [viewingThread ? { ...incoming, read_at: new Date().toISOString() } : incoming, ...prev].slice(0, 20),
+          );
+          if (viewingThread) void markNotificationRead(incoming.id);
         },
       )
       .subscribe();

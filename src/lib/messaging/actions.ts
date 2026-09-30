@@ -3,65 +3,45 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
+import type { Database } from "@/lib/types/database.types";
+
+type MessageRow = Database["public"]["Tables"]["messages"]["Row"];
 
 type ActionResult<T = undefined> =
   | (T extends undefined ? { ok: true } : { ok: true; data: T })
   | { ok: false; error: string };
 
 /**
- * FR-COM-01 — find the existing direct conversation between the current
- * user and `otherProfileId`, or create one. There is no unique index
- * enforcing "at most one direct conversation per pair" at the database
- * level (conversation_participants is only unique per conversation, not
- * per pair) — this lookup-then-create is what keeps it to one in
- * practice. A rare race (two tabs starting a thread at once) would
- * produce two conversations rather than corrupt anything; acceptable at
- * this scale, same tradeoff class as other places in this codebase that
- * favor a simple read-then-write over a database constraint.
+ * FR-COM-01 / FR-MSG-01..03 — find or create the direct thread between the
+ * current user and `otherProfileId`.
+ *
+ * All of the logic lives in the start_direct_conversation() database
+ * function (0018_messaging_repair.sql): it validates that both people are
+ * active members of the same organization, enforces the who-can-message-
+ * whom rule (Admins -> Employees, Employees -> Admin only), relies on a
+ * unique pair key for "one direct thread per pair", and inserts both
+ * participant rows atomically. Doing it client-side (insert conversation,
+ * read it back, insert participants) is what broke thread creation for
+ * Employees: they could not read the conversation back until they were a
+ * participant. The function's error messages are written for end users, so
+ * they are passed straight through.
  */
 export async function getOrCreateDirectConversation(
   otherProfileId: string,
 ): Promise<ActionResult<{ conversationId: string }>> {
-  const requester = await requireProfile();
+  await requireProfile();
   const supabase = await createClient();
 
-  const { data: mine } = await supabase
-    .from("conversation_participants")
-    .select("conversation_id, conversations!inner(type, organization_id)")
-    .eq("profile_id", requester.id);
-
-  const existing = (mine ?? []).find((row) => {
-    const conv = Array.isArray(row.conversations) ? row.conversations[0] : row.conversations;
-    return conv?.type === "direct";
+  const { data, error } = await supabase.rpc("start_direct_conversation", {
+    p_other_profile_id: otherProfileId,
   });
 
-  if (existing) {
-    const { data: otherSide } = await supabase
-      .from("conversation_participants")
-      .select("profile_id")
-      .eq("conversation_id", existing.conversation_id)
-      .eq("profile_id", otherProfileId)
-      .maybeSingle();
-    if (otherSide) return { ok: true, data: { conversationId: existing.conversation_id } };
+  if (error || !data) {
+    return { ok: false, error: error?.message ?? "Could not start the conversation." };
   }
-
-  const { data: conversation, error: convError } = await supabase
-    .from("conversations")
-    .insert({ organization_id: requester.organization_id, type: "direct", created_by: requester.id })
-    .select("id")
-    .single();
-
-  if (convError || !conversation) {
-    return { ok: false, error: convError?.message ?? "Could not start the conversation." };
-  }
-
-  const { error: participantsError } = await supabase.from("conversation_participants").insert([
-    { conversation_id: conversation.id, profile_id: requester.id },
-    { conversation_id: conversation.id, profile_id: otherProfileId },
-  ]);
-
-  if (participantsError) return { ok: false, error: participantsError.message };
-  return { ok: true, data: { conversationId: conversation.id } };
+  revalidatePath("/admin/messages");
+  revalidatePath("/me/messages");
+  return { ok: true, data: { conversationId: data } };
 }
 
 /** FR-COM-02 — Admin starts a broadcast (all employees) or department channel. */
@@ -106,7 +86,7 @@ export async function sendMessage(input: {
   conversationId: string;
   body?: string;
   imagePath?: string;
-}): Promise<ActionResult> {
+}): Promise<ActionResult<MessageRow>> {
   const requester = await requireProfile();
 
   const body = input.body?.trim() || null;
@@ -115,18 +95,24 @@ export async function sendMessage(input: {
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.from("messages").insert({
-    conversation_id: input.conversationId,
-    organization_id: requester.organization_id,
-    sender_id: requester.id,
-    body,
-    image_url: input.imagePath ?? null,
-  });
+  const { data, error } = await supabase
+    .from("messages")
+    .insert({
+      conversation_id: input.conversationId,
+      organization_id: requester.organization_id,
+      sender_id: requester.id,
+      body,
+      image_url: input.imagePath ?? null,
+    })
+    .select("*")
+    .single();
 
-  if (error) return { ok: false, error: error.message };
+  if (error || !data) return { ok: false, error: error?.message ?? "Could not send the message." };
   revalidatePath(`/admin/messages/${input.conversationId}`);
   revalidatePath(`/me/messages/${input.conversationId}`);
-  return { ok: true };
+  // The row is returned so the sender's own thread updates immediately,
+  // independent of whether their Realtime connection is healthy.
+  return { ok: true, data };
 }
 
 /** Resolves a stored image_url (storage path) to a short-lived signed URL for display. */

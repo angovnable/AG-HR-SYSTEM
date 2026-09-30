@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/auth/session";
 import { MessageThread } from "@/components/messaging/message-thread";
-import { conversationDisplayName } from "@/lib/messaging/format";
+import { conversationDisplayName, otherParticipantName } from "@/lib/messaging/format";
+import { loadConversationPeople } from "@/lib/messaging/people";
 import type { ConversationType } from "@/lib/types/enums";
 
 export default async function EmployeeMessageThreadPage({
@@ -16,14 +17,13 @@ export default async function EmployeeMessageThreadPage({
 
   const { data: conversation } = await supabase
     .from("conversations")
-    .select("id, type, department, title, conversation_participants(profile_id, profiles(full_name))")
+    .select("id, type, department, title")
     .eq("id", conversationId)
     .maybeSingle<{
       id: string;
       type: ConversationType;
       department: string | null;
       title: string | null;
-      conversation_participants: { profile_id: string; profiles: { full_name: string } }[];
     }>();
 
   if (!conversation) notFound(); // RLS makes an inaccessible id look identical to a nonexistent one
@@ -35,17 +35,13 @@ export default async function EmployeeMessageThreadPage({
     .order("created_at", { ascending: true })
     .limit(200);
 
-  const senderIds = Array.from(new Set((messages ?? []).map((m) => m.sender_id)));
-  const { data: senders } = senderIds.length
-    ? await supabase.from("profiles").select("id, full_name").in("id", senderIds)
-    : { data: [] as { id: string; full_name: string }[] };
-  const senderNames = Object.fromEntries((senders ?? []).map((s) => [s.id, s.full_name]));
-
-  const otherParticipant =
-    conversation.type === "direct"
-      ? conversation.conversation_participants.find((p) => p.profile_id !== profile.id)
-      : null;
-  const otherName = (otherParticipant?.profiles as unknown as { full_name: string } | null)?.full_name;
+  // Names for participants and every sender come from conversation_people():
+  // an Employee cannot read other people's profile rows directly, so the old
+  // profiles lookup showed "Unknown" for the Admin on the other end.
+  const people = await loadConversationPeople(supabase, [conversationId], { includeSenders: true });
+  const senderNames = Object.fromEntries(people.map((person) => [person.profile_id, person.full_name]));
+  const otherName =
+    conversation.type === "direct" ? otherParticipantName(people, profile.id) : undefined;
 
   // FR-COM-02: broadcast/department channels are Admin -> Employee only;
   // an Employee can read them but not post. Direct conversations are

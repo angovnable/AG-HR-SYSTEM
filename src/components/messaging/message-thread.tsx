@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ImagePlus, Send } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -11,8 +11,12 @@ import type { Database } from "@/lib/types/database.types";
 type Message = Database["public"]["Tables"]["messages"]["Row"];
 
 /**
- * FR-COM-01/02/03/04. Loads history, then subscribes to Supabase
- * Realtime for new messages (FR-COM-03) — no polling. Image attachments
+ * FR-COM-01/02/03/04, FR-MSG-03/04. Loads history, then subscribes to
+ * Supabase Realtime for new messages (FR-COM-03) — no polling. The
+ * sender's own message is appended from the server action's response, so
+ * it shows up immediately even if their Realtime connection is down; if
+ * the connection drops and recovers, anything missed in between is
+ * re-fetched. Image attachments
  * (FR-COM-04) upload directly to the message-attachments Storage bucket
  * from the browser (storage RLS enforces can_access_conversation(), same
  * as the messages table itself), then sendMessage() just records the
@@ -37,28 +41,53 @@ export function MessageThread({
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [liveStatus, setLiveStatus] = useState<"connecting" | "live" | "interrupted">("connecting");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  const addMessages = useCallback((incoming: Message[]) => {
+    setMessages((prev) => {
+      const known = new Set(prev.map((m) => m.id));
+      const fresh = incoming.filter((m) => !known.has(m.id));
+      if (fresh.length === 0) return prev;
+      return [...prev, ...fresh].sort((a, b) => a.created_at.localeCompare(b.created_at));
+    });
+  }, []);
+
   useEffect(() => {
     const supabase = createClient();
+    let hasConnected = false;
+
     const channel = supabase
       .channel(`messages:${conversationId}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` },
-        (payload) => {
-          setMessages((prev) =>
-            prev.some((m) => m.id === (payload.new as Message).id) ? prev : [...prev, payload.new as Message],
-          );
-        },
+        (payload) => addMessages([payload.new as Message]),
       )
-      .subscribe();
+      .subscribe(async (status) => {
+        if (status === "SUBSCRIBED") {
+          setLiveStatus("live");
+          if (hasConnected) {
+            // Reconnected after a drop: catch up on anything sent meanwhile.
+            const { data } = await supabase
+              .from("messages")
+              .select("*")
+              .eq("conversation_id", conversationId)
+              .order("created_at", { ascending: true })
+              .limit(200);
+            if (data) addMessages(data);
+          }
+          hasConnected = true;
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          setLiveStatus("interrupted");
+        }
+      });
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [conversationId]);
+  }, [conversationId, addMessages]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: "end" });
@@ -77,6 +106,7 @@ export function MessageThread({
       setError(result.error);
       return;
     }
+    addMessages([result.data]);
     setBody("");
   }
 
@@ -88,12 +118,15 @@ export function MessageThread({
     setSending(true);
     setError(null);
     const supabase = createClient();
-    const path = `${organizationId}/${conversationId}/${Date.now()}-${file.name}`;
+    // Storage object keys reject some characters (spaces, brackets, non-ASCII
+    // in phone-camera filenames); keep the extension, sanitize the rest.
+    const safeName = file.name.replace(/[^A-Za-z0-9._-]+/g, "_");
+    const path = `${organizationId}/${conversationId}/${Date.now()}-${safeName}`;
     const { error: uploadError } = await supabase.storage.from("message-attachments").upload(path, file);
 
     if (uploadError) {
       setSending(false);
-      setError("Couldn't upload the image. Please try again.");
+      setError(`Couldn't upload the image: ${uploadError.message}`);
       return;
     }
     await handleSend(path);
@@ -114,6 +147,9 @@ export function MessageThread({
       </div>
 
       {error && <p className="px-1 text-sm text-status-red">{error}</p>}
+      {liveStatus === "interrupted" && (
+        <p className="px-1 text-xs text-muted">Live updates interrupted — reconnecting. Your messages still send.</p>
+      )}
 
       {canPost ? (
         <div className="mt-2 flex items-end gap-2 border-t border-border pt-3">

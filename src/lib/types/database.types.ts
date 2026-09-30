@@ -324,7 +324,10 @@ export type Database = {
           created_at: string
           created_by: string
           department: string | null
+          direct_pair_key: string | null
           id: string
+          last_message_at: string | null
+          last_message_preview: string | null
           organization_id: string
           title: string | null
           type: string
@@ -333,7 +336,10 @@ export type Database = {
           created_at?: string
           created_by: string
           department?: string | null
+          direct_pair_key?: string | null
           id?: string
+          last_message_at?: string | null
+          last_message_preview?: string | null
           organization_id: string
           title?: string | null
           type: string
@@ -342,7 +348,10 @@ export type Database = {
           created_at?: string
           created_by?: string
           department?: string | null
+          direct_pair_key?: string | null
           id?: string
+          last_message_at?: string | null
+          last_message_preview?: string | null
           organization_id?: string
           title?: string | null
           type?: string
@@ -1761,6 +1770,28 @@ export type Database = {
         Returns: boolean
       }
       check_expiring_documents: { Args: never; Returns: Json }
+      conversation_people: {
+        Args: { p_conversation_ids: string[]; p_include_senders?: boolean }
+        Returns: { conversation_id: string; profile_id: string; full_name: string }[]
+      }
+      list_message_contacts: {
+        Args: never
+        Returns: {
+          id: string
+          full_name: string
+          job_title: string | null
+          department: string | null
+          role: string
+        }[]
+      }
+      message_preview_text: {
+        Args: { p_body: string; p_image_url: string }
+        Returns: string
+      }
+      start_direct_conversation: {
+        Args: { p_other_profile_id: string }
+        Returns: string
+      }
       current_org_id: { Args: never; Returns: string }
       haversine_meters: {
         Args: { lat1: number; lat2: number; lon1: number; lon2: number }

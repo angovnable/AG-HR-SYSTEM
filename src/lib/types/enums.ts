@@ -35,7 +35,8 @@
  *   ConversationType - conversations.type           - 0006_messaging.sql
  *   NotificationType - notifications.type           - 0006_messaging.sql,
  *                      widened by 0012_document_management.sql to add
- *                      'document_expiring'/'contract_expiring'
+ *                      'document_expiring'/'contract_expiring', and by
+ *                      0018_messaging_repair.sql to add 'new_message'
  *   EmploymentType   - profiles.employment_type      - 0011_org_structure.sql
  *   DocumentType     - employee_documents.document_type - 0012_document_management.sql
  *   ReviewType       - performance_reviews.review_type  - 0013_performance.sql
@@ -70,7 +71,8 @@ export type NotificationType =
   | "leave_pending"
   | "day_close_summary"
   | "document_expiring"
-  | "contract_expiring";
+  | "contract_expiring"
+  | "new_message";
 
 export type EmploymentType = "permanent" | "contract" | "probation" | "intern";
 

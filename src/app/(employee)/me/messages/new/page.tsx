@@ -6,12 +6,10 @@ export default async function NewEmployeeMessagePage() {
   await requireProfile();
   const supabase = await createClient();
 
-  const { data: admins } = await supabase
-    .from("profiles")
-    .select("id, full_name, job_title")
-    .in("role", ["org_admin", "hr_admin"])
-    .eq("status", "active")
-    .order("full_name");
+  // Read through list_message_contacts(), not profiles: RLS lets an
+  // Employee read only their own profile row, so querying profiles for
+  // Admins returned nothing and the picker always said "No Admin is set up".
+  const { data: admins } = await supabase.rpc("list_message_contacts");
 
   return (
     <div className="space-y-4">
