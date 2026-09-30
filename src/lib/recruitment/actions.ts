@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 import { createEmployee } from "@/lib/auth/actions";
-import { updateEmployeeOrgInfo } from "@/lib/org-structure/actions";
 import type { ApplicationStatus, EmploymentType, JobPostingStatus } from "@/lib/types/enums";
 
 type ActionResult<T = undefined> = T extends undefined
@@ -238,8 +237,8 @@ export async function deleteInterview(
 
 // -------------------------------------------------------------------
 // Hiring (FR-REC-06/07) — converts an application into a real employee
-// account via Phase 1's createEmployee() and Phase 8's
-// updateEmployeeOrgInfo(), then auto-assigns the org's onboarding
+// account via Phase 1's createEmployee() (which now
+// takes the department/position/contract fields directly), then auto-assigns the org's onboarding
 // checklist (Phase 12b). One transaction-shaped flow, but implemented as
 // sequential steps against the regular server client (same as every
 // other multi-table action in this codebase — there is no cross-request
@@ -293,6 +292,11 @@ export async function hireCandidate(input: {
     username: input.username,
     email: application.email,
     jobTitle: jobPosting.title,
+    departmentId: jobPosting.department_id,
+    positionId: jobPosting.position_id,
+    employmentType: input.employmentType,
+    contractStartDate: input.contractStartDate || null,
+    contractEndDate: input.contractEndDate || null,
     role: "employee",
     workLocationId: input.workLocationId ?? null,
     baseSalary: input.baseSalary ?? null,
@@ -322,16 +326,6 @@ export async function hireCandidate(input: {
         "The employee account was created, but could not be linked back to this application automatically. Check Employees, then link and onboard them manually.",
     };
   }
-
-  const orgInfoResult = await updateEmployeeOrgInfo(newProfile.id, {
-    departmentId: jobPosting.department_id,
-    positionId: jobPosting.position_id,
-    reportingManagerId: null,
-    employmentType: input.employmentType,
-    contractStartDate: input.contractStartDate || null,
-    contractEndDate: input.contractEndDate || null,
-  });
-  if (!orgInfoResult.ok) return { ok: false, error: orgInfoResult.error };
 
   const { error: hireError } = await supabase
     .from("applications")

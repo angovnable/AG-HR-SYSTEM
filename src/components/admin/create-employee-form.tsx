@@ -6,20 +6,27 @@ import { createEmployee } from "@/lib/auth/actions";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
+import { OrgAssignmentFields, type OrgAssignment } from "@/components/admin/org-assignment-fields";
 import type { Role } from "@/lib/types/enums";
 
 export function CreateEmployeeForm({
   creatableRoles,
   workLocations,
+  departments,
+  positions,
+  managerCandidates,
 }: {
   creatableRoles: Extract<Role, "employee" | "hr_admin" | "org_admin">[];
   workLocations: { id: string; name: string }[];
+  departments: { id: string; name: string }[];
+  positions: { id: string; department_id: string; title: string }[];
+  managerCandidates: { id: string; full_name: string }[];
 }) {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
-  const [department, setDepartment] = useState("");
+  const [org, setOrg] = useState<OrgAssignment>({ departmentId: "", positionId: "", reportingManagerId: "" });
   const [jobTitle, setJobTitle] = useState("");
   const [role, setRole] = useState<Role>(creatableRoles[0] ?? "employee");
   const [workLocationId, setWorkLocationId] = useState("");
@@ -39,7 +46,9 @@ export function CreateEmployeeForm({
       fullName,
       username,
       email,
-      department,
+      departmentId: org.departmentId || null,
+      positionId: org.positionId || null,
+      reportingManagerId: org.reportingManagerId || null,
       jobTitle,
       role: role as Extract<Role, "employee" | "hr_admin" | "org_admin">,
       workLocationId: workLocationId || null,
@@ -116,23 +125,22 @@ export function CreateEmployeeForm({
             />
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <Label htmlFor="department">Department</Label>
-            <Input
-              id="department"
-              value={department}
-              onChange={(e) => setDepartment(e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="jobTitle">Job title</Label>
-            <Input
-              id="jobTitle"
-              value={jobTitle}
-              onChange={(e) => setJobTitle(e.target.value)}
-            />
-          </div>
+        <OrgAssignmentFields
+          idPrefix="new-"
+          departments={departments}
+          positions={positions}
+          managerCandidates={managerCandidates}
+          value={org}
+          onChange={setOrg}
+        />
+        <div>
+          <Label htmlFor="jobTitle">Job title</Label>
+          <Input
+            id="jobTitle"
+            value={jobTitle}
+            onChange={(e) => setJobTitle(e.target.value)}
+            placeholder="Defaults to the position"
+          />
         </div>
         <div>
           <Label htmlFor="baseSalary">Base monthly salary (KES, optional)</Label>

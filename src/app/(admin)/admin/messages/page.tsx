@@ -3,8 +3,9 @@ import { Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/auth/session";
 import { Button } from "@/components/ui/button";
-import { ConversationList, type InboxConversation } from "@/components/messaging/conversation-list";
+import { ConversationList } from "@/components/messaging/conversation-list";
 import { InboxLiveUpdates } from "@/components/messaging/inbox-live-updates";
+import { loadInboxConversations } from "@/lib/messaging/conversations";
 import { loadConversationPeople } from "@/lib/messaging/people";
 import { sortByLastActivity } from "@/lib/messaging/format";
 
@@ -20,12 +21,7 @@ export default async function AdminMessagesPage() {
   const profile = await requireProfile();
   const supabase = await createClient();
 
-  const { data } = await supabase
-    .from("conversations")
-    .select("id, type, department, title, created_at, last_message_at, last_message_preview")
-    .returns<InboxConversation[]>();
-
-  const conversations = sortByLastActivity(data ?? []);
+  const conversations = sortByLastActivity(await loadInboxConversations(supabase));
   const people = await loadConversationPeople(
     supabase,
     conversations.filter((c) => c.type === "direct").map((c) => c.id),

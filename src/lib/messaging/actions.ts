@@ -47,24 +47,34 @@ export async function getOrCreateDirectConversation(
 /** FR-COM-02 — Admin starts a broadcast (all employees) or department channel. */
 export async function createChannel(input: {
   scope: "broadcast" | "department";
-  department?: string;
+  departmentId?: string;
   title: string;
 }): Promise<ActionResult<{ conversationId: string }>> {
   const requester = await requireProfile();
   requireRole(requester, ["org_admin", "hr_admin", "super_admin"]);
 
   if (!input.title.trim()) return { ok: false, error: "Give the channel a name." };
-  if (input.scope === "department" && !input.department?.trim()) {
+  if (input.scope === "department" && !input.departmentId) {
     return { ok: false, error: "Choose a department." };
   }
 
   const supabase = await createClient();
+  if (input.scope === "department") {
+    const { data: department } = await supabase
+      .from("departments")
+      .select("id")
+      .eq("id", input.departmentId!)
+      .eq("organization_id", requester.organization_id)
+      .eq("status", "active")
+      .maybeSingle();
+    if (!department) return { ok: false, error: "Choose an active department from your organization." };
+  }
   const { data, error } = await supabase
     .from("conversations")
     .insert({
       organization_id: requester.organization_id,
       type: input.scope,
-      department: input.scope === "department" ? input.department : null,
+      department_id: input.scope === "department" ? input.departmentId : null,
       title: input.title,
       created_by: requester.id,
     })

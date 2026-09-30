@@ -18,7 +18,7 @@ export default async function EmployeesPage() {
   // already scopes this to the caller's own organization.
   const { data: employees } = await supabase
     .from("profiles")
-    .select("id, full_name, email, role, department, job_title, status, work_location_id, base_salary")
+    .select("id, full_name, email, role, job_title, status, work_location_id, base_salary, departments(name)")
     .order("full_name")
     .returns<
       {
@@ -26,7 +26,7 @@ export default async function EmployeesPage() {
         full_name: string;
         email: string;
         role: Role;
-        department: string | null;
+        departments: { name: string } | null;
         job_title: string | null;
         status: RowStatus;
         work_location_id: string | null;
@@ -84,7 +84,7 @@ export default async function EmployeesPage() {
                   <td className="px-4 py-3 capitalize">
                     {employee.role.replace("_", " ")}
                   </td>
-                  <td className="px-4 py-3">{employee.department ?? "—"}</td>
+                  <td className="px-4 py-3">{employee.departments?.name ?? "—"}</td>
                   <td className="px-4 py-3">
                     <EmployeeLocationSelect
                       employeeId={employee.id}
@@ -121,7 +121,7 @@ export default async function EmployeesPage() {
                       href={`/admin/employees/${employee.id}`}
                       className="text-xs text-primary hover:underline"
                     >
-                      Manage
+                      Edit
                     </Link>
                   </td>
                 </tr>
@@ -160,7 +160,7 @@ export default async function EmployeesPage() {
               <dt className="text-xs text-muted">Role</dt>
               <dd className="text-right capitalize">{employee.role.replace("_", " ")}</dd>
               <dt className="text-xs text-muted">Department</dt>
-              <dd className="text-right">{employee.department ?? "—"}</dd>
+              <dd className="text-right">{employee.departments?.name ?? "—"}</dd>
               <dt className="text-xs text-muted">Work location</dt>
               <dd className="text-right">
                 <EmployeeLocationSelect
@@ -182,7 +182,7 @@ export default async function EmployeesPage() {
                 href={`/admin/employees/${employee.id}`}
                 className="text-xs text-primary hover:underline"
               >
-                Manage
+                Edit
               </Link>
               <EmployeeStatusToggle
                 employeeId={employee.id}

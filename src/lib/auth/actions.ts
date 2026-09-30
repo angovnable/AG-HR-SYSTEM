@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { getCurrentProfile, requireProfile, requireRole } from "@/lib/auth/session";
 import { generateTemporaryPassword } from "@/lib/auth/temp-password";
 import { sendTemporaryPasswordEmail } from "@/lib/auth/send-temp-password-email";
-import type { Role } from "@/lib/types/enums";
+import type { EmploymentType, Role } from "@/lib/types/enums";
 
 type ActionResult =
   | { ok: true; temporaryPassword: string }
@@ -23,7 +23,13 @@ export async function createEmployee(input: {
   fullName: string;
   username: string;
   email: string;
-  department?: string;
+  /** FR-EMP-02: structured org placement — the same pickers as the edit screen. */
+  departmentId?: string | null;
+  positionId?: string | null;
+  reportingManagerId?: string | null;
+  employmentType?: EmploymentType;
+  contractStartDate?: string | null;
+  contractEndDate?: string | null;
   jobTitle?: string;
   role: Extract<Role, "employee" | "hr_admin" | "org_admin">;
   workLocationId?: string | null;
@@ -55,6 +61,51 @@ export async function createEmployee(input: {
   // function always scopes to the requester's own org.
   const organizationId = requester.organization_id;
 
+  // The insert below uses the service-role client (RLS bypassed), so the
+  // org-structure references must be validated here with the requester's own
+  // RLS-scoped client: same organization, active, position within department.
+  const scoped = await createClient();
+  let positionTitle: string | null = null;
+  if (input.departmentId) {
+    const { data: department } = await scoped
+      .from("departments")
+      .select("id")
+      .eq("id", input.departmentId)
+      .eq("organization_id", organizationId)
+      .eq("status", "active")
+      .maybeSingle();
+    if (!department) return { ok: false, error: "Choose an active department from your organization." };
+  }
+  if (input.positionId) {
+    const { data: position } = await scoped
+      .from("positions")
+      .select("id, title, department_id")
+      .eq("id", input.positionId)
+      .eq("organization_id", organizationId)
+      .eq("status", "active")
+      .maybeSingle();
+    if (!position || position.department_id !== input.departmentId) {
+      return { ok: false, error: "The chosen position does not belong to the chosen department." };
+    }
+    positionTitle = position.title;
+  }
+  if (input.reportingManagerId) {
+    const { data: manager } = await scoped
+      .from("profiles")
+      .select("id")
+      .eq("id", input.reportingManagerId)
+      .eq("organization_id", organizationId)
+      .eq("status", "active")
+      .maybeSingle();
+    if (!manager) return { ok: false, error: "Choose an active manager from your organization." };
+  }
+  if (
+    input.contractStartDate && input.contractEndDate &&
+    input.contractEndDate < input.contractStartDate
+  ) {
+    return { ok: false, error: "Contract end cannot be before contract start." };
+  }
+
   const temporaryPassword = generateTemporaryPassword();
   const admin = createAdminClient();
 
@@ -79,8 +130,13 @@ export async function createEmployee(input: {
     full_name: input.fullName,
     username: input.username,
     email: input.email,
-    department: input.department || null,
-    job_title: input.jobTitle || null,
+    department_id: input.departmentId || null,
+    position_id: input.positionId || null,
+    reporting_manager_id: input.reportingManagerId || null,
+    employment_type: input.employmentType ?? "permanent",
+    contract_start_date: input.contractStartDate || null,
+    contract_end_date: input.contractEndDate || null,
+    job_title: input.jobTitle || positionTitle,
     work_location_id: input.workLocationId || null,
     base_salary: input.baseSalary ?? null,
   });

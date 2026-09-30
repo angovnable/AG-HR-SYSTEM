@@ -14,15 +14,17 @@ export function NewConversationForm({
   departments,
 }: {
   employees: { id: string; full_name: string; department: string | null }[];
-  departments: string[];
+  departments: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const [scope, setScope] = useState<Scope>("direct");
   const [employeeId, setEmployeeId] = useState(employees[0]?.id ?? "");
-  const [department, setDepartment] = useState(departments[0] ?? "");
+  const [department, setDepartment] = useState(departments[0]?.id ?? "");
   const [title, setTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const departmentName = departments.find((d) => d.id === department)?.name ?? "";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -44,8 +46,8 @@ export function NewConversationForm({
 
     const result = await createChannel({
       scope,
-      department: scope === "department" ? department : undefined,
-      title: title || (scope === "department" ? `${department} department` : "All staff"),
+      departmentId: scope === "department" ? department : undefined,
+      title: title || (scope === "department" ? `${departmentName} department` : "All staff"),
     });
     setLoading(false);
     if (!result.ok) return setError(result.error);
@@ -109,8 +111,8 @@ export function NewConversationForm({
               className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
             >
               {departments.map((d) => (
-                <option key={d} value={d}>
-                  {d}
+                <option key={d.id} value={d.id}>
+                  {d.name}
                 </option>
               ))}
             </select>
@@ -124,7 +126,7 @@ export function NewConversationForm({
               id="title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={scope === "department" ? `${department} department` : "All staff"}
+              placeholder={scope === "department" ? `${departmentName} department` : "All staff"}
             />
           </div>
         )}

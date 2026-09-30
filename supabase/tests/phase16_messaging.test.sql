@@ -69,15 +69,21 @@ insert into public.organizations (id, name) values
   ('11111111-1111-1111-1111-111111111111', 'Org A'),
   ('22222222-2222-2222-2222-222222222222', 'Org B');
 
-insert into public.profiles (id, organization_id, role, full_name, username, email, department, status, profile_completed, must_change_password) values
+-- Phase 17: department membership is department_id (profiles.department text is frozen legacy).
+insert into public.departments (id, organization_id, name) values
+  ('d1000000-0000-0000-0000-00000000000a', '11111111-1111-1111-1111-111111111111', 'Sales'),
+  ('d1000000-0000-0000-0000-00000000000b', '11111111-1111-1111-1111-111111111111', 'Ops'),
+  ('d2000000-0000-0000-0000-00000000000a', '22222222-2222-2222-2222-222222222222', 'Sales');
+
+insert into public.profiles (id, organization_id, role, full_name, username, email, department_id, status, profile_completed, must_change_password) values
   ('00000000-0000-0000-0000-0000000000a1', '11111111-1111-1111-1111-111111111111', 'org_admin', 'Ann Admin', 'ann', 'ann@a.test', null, 'active', true, false),
   ('00000000-0000-0000-0000-0000000000a2', '11111111-1111-1111-1111-111111111111', 'hr_admin',  'Hal HR',    'hal', 'hal@a.test', null, 'active', true, false),
-  ('00000000-0000-0000-0000-0000000000e1', '11111111-1111-1111-1111-111111111111', 'employee',  'Eve One',   'e1',  'e1@a.test', 'Sales', 'active', true, false),
-  ('00000000-0000-0000-0000-0000000000e2', '11111111-1111-1111-1111-111111111111', 'employee',  'Eli Two',   'e2',  'e2@a.test', 'Sales', 'active', true, false),
-  ('00000000-0000-0000-0000-0000000000e3', '11111111-1111-1111-1111-111111111111', 'employee',  'Edd Three', 'e3',  'e3@a.test', 'Ops',   'active', true, false),
-  ('00000000-0000-0000-0000-0000000000e4', '11111111-1111-1111-1111-111111111111', 'employee',  'Ian Inactive', 'e4', 'e4@a.test', 'Ops', 'inactive', true, false),
+  ('00000000-0000-0000-0000-0000000000e1', '11111111-1111-1111-1111-111111111111', 'employee',  'Eve One',   'e1',  'e1@a.test', 'd1000000-0000-0000-0000-00000000000a', 'active', true, false),
+  ('00000000-0000-0000-0000-0000000000e2', '11111111-1111-1111-1111-111111111111', 'employee',  'Eli Two',   'e2',  'e2@a.test', 'd1000000-0000-0000-0000-00000000000a', 'active', true, false),
+  ('00000000-0000-0000-0000-0000000000e3', '11111111-1111-1111-1111-111111111111', 'employee',  'Edd Three', 'e3',  'e3@a.test', 'd1000000-0000-0000-0000-00000000000b', 'active', true, false),
+  ('00000000-0000-0000-0000-0000000000e4', '11111111-1111-1111-1111-111111111111', 'employee',  'Ian Inactive', 'e4', 'e4@a.test', 'd1000000-0000-0000-0000-00000000000b', 'inactive', true, false),
   ('00000000-0000-0000-0000-0000000000b1', '22222222-2222-2222-2222-222222222222', 'org_admin', 'Bob Admin', 'bob', 'bob@b.test', null, 'active', true, false),
-  ('00000000-0000-0000-0000-0000000000b2', '22222222-2222-2222-2222-222222222222', 'employee',  'Beth Emp',  'beth', 'beth@b.test', 'Sales', 'active', true, false);
+  ('00000000-0000-0000-0000-0000000000b2', '22222222-2222-2222-2222-222222222222', 'employee',  'Beth Emp',  'beth', 'beth@b.test', 'd2000000-0000-0000-0000-00000000000a', 'active', true, false);
 
 create temp table ctx (k text primary key, v text);
 grant all on ctx to authenticated;
@@ -211,8 +217,8 @@ select t16.eq('the other admin (not a participant) is not notified',
 select t16.act_as('00000000-0000-0000-0000-0000000000a1');
 insert into public.conversations (id, organization_id, type, title, created_by)
 values ('bc000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'broadcast', 'All staff', '00000000-0000-0000-0000-0000000000a1');
-insert into public.conversations (id, organization_id, type, department, title, created_by)
-values ('dc000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'department', 'Sales', 'Sales team', '00000000-0000-0000-0000-0000000000a1');
+insert into public.conversations (id, organization_id, type, department_id, title, created_by)
+values ('dc000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'department', 'd1000000-0000-0000-0000-00000000000a', 'Sales team', '00000000-0000-0000-0000-0000000000a1');
 insert into public.messages (conversation_id, organization_id, sender_id, body) values
   ('bc000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-0000000000a1', 'Office closed Friday'),
   ('dc000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-0000000000a1', 'Sales standup moved');
@@ -254,8 +260,8 @@ select t16.eq('notifications is in the supabase_realtime publication',
 -- ---------------------------------------------------------- fan-out cap (500)
 insert into auth.users (id, email)
 select gen_random_uuid(), 'bulk' || g || '@a.test' from generate_series(1, 600) g;
-insert into public.profiles (id, organization_id, role, full_name, username, email, department, status, profile_completed, must_change_password)
-select u.id, '11111111-1111-1111-1111-111111111111', 'employee', 'Bulk ' || u.email, 'bulk-' || u.email, u.email, 'Bulk', 'active', true, false
+insert into public.profiles (id, organization_id, role, full_name, username, email, status, profile_completed, must_change_password)
+select u.id, '11111111-1111-1111-1111-111111111111', 'employee', 'Bulk ' || u.email, 'bulk-' || u.email, u.email, 'active', true, false
 from auth.users u where u.email like 'bulk%@a.test';
 insert into public.conversations (id, organization_id, type, title, created_by)
 values ('bc000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'broadcast', 'Big one', '00000000-0000-0000-0000-0000000000a1');

@@ -41,7 +41,7 @@ export async function getOrCreateMyPayslipUrl(period: string): Promise<ActionRes
   const { data: employee } = await supabase
     .from("profiles")
     .select(
-      "id, organization_id, full_name, base_salary, job_title, department, department_id, employment_type",
+      "id, organization_id, full_name, base_salary, job_title, department_id, employment_type",
     )
     .eq("id", profile.id)
     .single();
@@ -104,7 +104,7 @@ export async function bulkGeneratePayslips(
   const { data: employees, error } = await supabase
     .from("profiles")
     .select(
-      "id, organization_id, full_name, base_salary, job_title, department, department_id, employment_type",
+      "id, organization_id, full_name, base_salary, job_title, department_id, employment_type",
     )
     .eq("role", "employee")
     .eq("status", "active")

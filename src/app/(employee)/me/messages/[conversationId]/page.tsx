@@ -3,8 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/auth/session";
 import { MessageThread } from "@/components/messaging/message-thread";
 import { conversationDisplayName, otherParticipantName } from "@/lib/messaging/format";
+import { loadConversationHeader } from "@/lib/messaging/conversations";
 import { loadConversationPeople } from "@/lib/messaging/people";
-import type { ConversationType } from "@/lib/types/enums";
 
 export default async function EmployeeMessageThreadPage({
   params,
@@ -15,16 +15,7 @@ export default async function EmployeeMessageThreadPage({
   const profile = await requireProfile();
   const supabase = await createClient();
 
-  const { data: conversation } = await supabase
-    .from("conversations")
-    .select("id, type, department, title")
-    .eq("id", conversationId)
-    .maybeSingle<{
-      id: string;
-      type: ConversationType;
-      department: string | null;
-      title: string | null;
-    }>();
+  const conversation = await loadConversationHeader(supabase, conversationId);
 
   if (!conversation) notFound(); // RLS makes an inaccessible id look identical to a nonexistent one
 

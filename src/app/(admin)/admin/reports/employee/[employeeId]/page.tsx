@@ -34,7 +34,7 @@ export default async function EmployeeAttendanceTrendPage({
 
   const { data: employee } = await supabase
     .from("profiles")
-    .select("id, full_name, department, job_title")
+    .select("id, full_name, job_title, departments(name)")
     .eq("id", employeeId)
     .single();
 
@@ -62,7 +62,7 @@ export default async function EmployeeAttendanceTrendPage({
       <div>
         <h1 className="text-2xl font-semibold">{employee?.full_name ?? "Employee"}</h1>
         <p className="text-sm text-muted">
-          {employee?.job_title ?? "—"} · {employee?.department ?? "Unassigned"}
+          {employee?.job_title ?? "—"} · {employee?.departments?.name ?? "Unassigned"}
         </p>
         <p className="text-sm text-muted">
           {start} to {end}

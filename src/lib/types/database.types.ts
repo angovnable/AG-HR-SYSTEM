@@ -324,6 +324,7 @@ export type Database = {
           created_at: string
           created_by: string
           department: string | null
+          department_id: string | null
           direct_pair_key: string | null
           id: string
           last_message_at: string | null
@@ -336,6 +337,7 @@ export type Database = {
           created_at?: string
           created_by: string
           department?: string | null
+          department_id?: string | null
           direct_pair_key?: string | null
           id?: string
           last_message_at?: string | null
@@ -348,6 +350,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           department?: string | null
+          department_id?: string | null
           direct_pair_key?: string | null
           id?: string
           last_message_at?: string | null
@@ -357,6 +360,13 @@ export type Database = {
           type?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "conversations_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "conversations_created_by_fkey"
             columns: ["created_by"]
@@ -469,6 +479,61 @@ export type Database = {
           },
         ]
       }
+      department_backfill_report: {
+        Row: {
+          conversation_id: string | null
+          created_at: string
+          detail: string | null
+          id: string
+          issue: string
+          legacy_value: string | null
+          organization_id: string
+          profile_id: string | null
+        }
+        Insert: {
+          conversation_id?: string | null
+          created_at?: string
+          detail?: string | null
+          id?: string
+          issue: string
+          legacy_value?: string | null
+          organization_id: string
+          profile_id?: string | null
+        }
+        Update: {
+          conversation_id?: string | null
+          created_at?: string
+          detail?: string | null
+          id?: string
+          issue?: string
+          legacy_value?: string | null
+          organization_id?: string
+          profile_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "department_backfill_report_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "department_backfill_report_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "department_backfill_report_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       departments: {
         Row: {
           created_at: string
@@ -508,6 +573,78 @@ export type Database = {
           {
             foreignKeyName: "departments_parent_department_id_fkey"
             columns: ["parent_department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      employee_department_history: {
+        Row: {
+          changed_by: string | null
+          created_at: string
+          effective_date: string
+          employee_id: string
+          from_department_id: string | null
+          id: string
+          note: string | null
+          organization_id: string
+          to_department_id: string | null
+        }
+        Insert: {
+          changed_by?: string | null
+          created_at?: string
+          effective_date?: string
+          employee_id: string
+          from_department_id?: string | null
+          id?: string
+          note?: string | null
+          organization_id: string
+          to_department_id?: string | null
+        }
+        Update: {
+          changed_by?: string | null
+          created_at?: string
+          effective_date?: string
+          employee_id?: string
+          from_department_id?: string | null
+          id?: string
+          note?: string | null
+          organization_id?: string
+          to_department_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employee_department_history_changed_by_fkey"
+            columns: ["changed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_department_history_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_department_history_from_department_id_fkey"
+            columns: ["from_department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_department_history_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_department_history_to_department_id_fkey"
+            columns: ["to_department_id"]
             isOneToOne: false
             referencedRelation: "departments"
             referencedColumns: ["id"]
@@ -1773,6 +1910,35 @@ export type Database = {
       conversation_people: {
         Args: { p_conversation_ids: string[]; p_include_senders?: boolean }
         Returns: { conversation_id: string; profile_id: string; full_name: string }[]
+      }
+      employee_department_on: {
+        Args: { p_employee_id: string; p_date: string }
+        Returns: string | null
+      }
+      resolve_department_by_name: {
+        Args: { p_org: string; p_name: string }
+        Returns: string | null
+      }
+      update_employee_record: {
+        Args: {
+          p_employee_id: string
+          p_full_name: string
+          p_phone: string | null
+          p_job_title: string | null
+          p_role: string
+          p_work_location_id: string | null
+          p_base_salary: number | null
+          p_status: string
+          p_department_id: string | null
+          p_position_id: string | null
+          p_reporting_manager_id: string | null
+          p_employment_type: string
+          p_contract_start_date: string | null
+          p_contract_end_date: string | null
+          p_change_note?: string | null
+          p_effective_date?: string | null
+        }
+        Returns: undefined
       }
       list_message_contacts: {
         Args: never

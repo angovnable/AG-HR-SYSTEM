@@ -3,6 +3,7 @@ import { Download, ScrollText, Target } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
+import { loadDepartmentResolver } from "@/lib/org-structure/department-history";
 import {
   attendanceRate,
   groupAttendanceCounts,
@@ -35,20 +36,25 @@ export default async function ReportsPage({
 
   const { data: employees } = await supabase
     .from("profiles")
-    .select("id, full_name, department")
+    .select("id, full_name, department_id, departments(name)")
     .eq("role", "employee")
     .order("full_name");
 
   const { data: days } = await supabase
     .from("attendance_days")
-    .select("employee_id, status")
+    .select("employee_id, status, work_date")
     .gte("work_date", start)
     .lte("work_date", end);
 
-  const departmentOf = new Map((employees ?? []).map((e) => [e.id, e.department ?? "Unassigned"]));
+  // FR-EMP-05: each attendance day is grouped under the department the
+  // employee belonged to ON THAT DATE, so reallocating someone never
+  // rewrites past reports.
+  const resolver = await loadDepartmentResolver(supabase);
+  const currentDepartmentId = new Map((employees ?? []).map((e) => [e.id, e.department_id]));
   const rows = (days ?? []).map((d) => ({
     status: d.status as AttendanceStatus,
-    department: departmentOf.get(d.employee_id) ?? "Unassigned",
+    department:
+      resolver.nameOn(d.employee_id, currentDepartmentId.get(d.employee_id) ?? null, d.work_date) ?? "Unassigned",
   }));
 
   const byDepartment = groupAttendanceCounts(
@@ -235,7 +241,7 @@ export default async function ReportsPage({
                 {employees?.map((employee) => (
                   <tr key={employee.id} className="border-b border-border last:border-0">
                     <td className="px-4 py-3 font-medium">{employee.full_name}</td>
-                    <td className="px-4 py-3">{employee.department ?? "—"}</td>
+                    <td className="px-4 py-3">{employee.departments?.name ?? "—"}</td>
                     <td className="px-4 py-3 text-right">
                       <Link
                         href={`/admin/reports/employee/${employee.id}?start=${start}&end=${end}`}
@@ -264,7 +270,7 @@ export default async function ReportsPage({
             <Card key={employee.id} className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate font-medium">{employee.full_name}</p>
-                <p className="truncate text-xs text-muted">{employee.department ?? "—"}</p>
+                <p className="truncate text-xs text-muted">{employee.departments?.name ?? "—"}</p>
               </div>
               <Link
                 href={`/admin/reports/employee/${employee.id}?start=${start}&end=${end}`}

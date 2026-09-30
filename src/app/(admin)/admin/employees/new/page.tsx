@@ -22,6 +22,12 @@ export default async function NewEmployeePage() {
     .eq("status", "active")
     .order("name");
 
+  const [{ data: departments }, { data: positions }, { data: managers }] = await Promise.all([
+    supabase.from("departments").select("id, name").eq("status", "active").order("name"),
+    supabase.from("positions").select("id, department_id, title").eq("status", "active").order("title"),
+    supabase.from("profiles").select("id, full_name").eq("status", "active").order("full_name"),
+  ]);
+
   return (
     <div className="mx-auto max-w-lg space-y-6">
       <div>
@@ -33,6 +39,9 @@ export default async function NewEmployeePage() {
       <CreateEmployeeForm
         creatableRoles={creatableRoles}
         workLocations={workLocations ?? []}
+        departments={departments ?? []}
+        positions={positions ?? []}
+        managerCandidates={managers ?? []}
       />
     </div>
   );

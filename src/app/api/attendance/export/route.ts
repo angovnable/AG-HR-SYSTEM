@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
+import { loadDepartmentResolver } from "@/lib/org-structure/department-history";
 
 function csvEscape(value: string | number): string {
   const str = String(value);
@@ -22,11 +23,13 @@ export async function GET(request: Request) {
 
   const { data: employees } = await supabase
     .from("profiles")
-    .select("id, full_name, department")
+    .select("id, full_name, department_id")
     .eq("role", "employee");
 
   const namesById = new Map((employees ?? []).map((e) => [e.id, e.full_name]));
-  const departmentsById = new Map((employees ?? []).map((e) => [e.id, e.department ?? ""]));
+  const currentDepartmentId = new Map((employees ?? []).map((e) => [e.id, e.department_id]));
+  // Department as it was on each row's date (FR-EMP-05).
+  const resolver = await loadDepartmentResolver(supabase);
 
   const { data: days } = await supabase
     .from("attendance_days")
@@ -39,7 +42,7 @@ export async function GET(request: Request) {
     ["Employee", "Department", "Date", "Status", "Minutes Late", "First Clock-In", "Manual Override"],
     ...(days ?? []).map((d) => [
       namesById.get(d.employee_id) ?? d.employee_id,
-      departmentsById.get(d.employee_id) ?? "",
+      resolver.nameOn(d.employee_id, currentDepartmentId.get(d.employee_id) ?? null, d.work_date) ?? "",
       d.work_date,
       d.status,
       String(d.minutes_late ?? 0),

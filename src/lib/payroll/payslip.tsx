@@ -68,7 +68,6 @@ type EmployeeForPayslip = {
   full_name: string;
   base_salary: number | null;
   job_title: string | null;
-  department: string | null;
   department_id: string | null;
   employment_type: string | null;
 };
@@ -94,7 +93,7 @@ export async function generatePayslipPdf(
       .gte("work_date", start)
       .lte("work_date", end)
       .order("work_date"),
-    resolveDepartmentName(supabase, employee),
+    resolveDepartmentName(supabase, employee, end),
   ]);
 
   const rows = deductions ?? [];
@@ -127,26 +126,25 @@ export async function generatePayslipPdf(
   return renderToBuffer(<PayslipDocument data={data} />);
 }
 
-// Phase 8 replaced the free-text `department` column with `department_id`
-// for new/edited employees, but the guide's exit criteria only requires
-// "every employee has a department" going forward, not a guaranteed
-// backfill of every historical row — so an employee with the legacy
-// free-text value and no department_id yet is still possible. Falling
-// back keeps the payslip's "Department" line from silently going blank
-// for those rows.
+// FR-EMP-05: the payslip shows the department the employee belonged to at
+// the END of the pay period (employee_department_on reads the reallocation
+// history), so moving someone later never rewrites a past payslip. The
+// legacy free-text profiles.department column is deliberately NOT a
+// fallback any more: it is frozen, so it would resurrect stale data for
+// anyone an admin has since unassigned.
 async function resolveDepartmentName(
   supabase: AnyServerClient,
   employee: EmployeeForPayslip,
+  periodEnd: string,
 ): Promise<string | null> {
-  if (employee.department_id) {
-    const { data } = await supabase
-      .from("departments")
-      .select("name")
-      .eq("id", employee.department_id)
-      .single();
-    if (data?.name) return data.name;
-  }
-  return employee.department ?? null;
+  const { data: departmentId } = await supabase.rpc("employee_department_on", {
+    p_employee_id: employee.id,
+    p_date: periodEnd,
+  });
+  const resolvedId = departmentId ?? employee.department_id;
+  if (!resolvedId) return null;
+  const { data } = await supabase.from("departments").select("name").eq("id", resolvedId).maybeSingle();
+  return data?.name ?? null;
 }
 
 /**

@@ -19,6 +19,10 @@ const KNOWN_ACTIONS = [
   "mfa_enrolled",
   "mfa_disabled",
   "mfa_recovery_code_used",
+  // Phase 17 — see supabase/migrations/0019_department_unification.sql.
+  "department_reallocated",
+  "role_changed",
+  "employee_status_changed",
 ] as const;
 
 const ACTION_LABEL: Record<string, string> = {
@@ -30,6 +34,9 @@ const ACTION_LABEL: Record<string, string> = {
   mfa_enrolled: "Two-factor authentication enrolled",
   mfa_disabled: "Two-factor authentication disabled",
   mfa_recovery_code_used: "Signed in with a backup code",
+  department_reallocated: "Department reallocated",
+  role_changed: "Role changed",
+  employee_status_changed: "Employee status changed",
 };
 
 function formatMetadata(metadata: unknown): string {
