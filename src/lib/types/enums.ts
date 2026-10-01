@@ -63,7 +63,7 @@ export type AttendanceStatus = "on_time" | "late" | "absent" | "on_leave";
 
 export type DeductionType = "late" | "absent" | "manual";
 
-export type ConversationType = "direct" | "broadcast" | "department";
+export type ConversationType = "direct" | "broadcast" | "department" | "group";
 
 export type NotificationType =
   | "deduction_applied"

@@ -87,6 +87,49 @@ export async function createChannel(input: {
 }
 
 /**
+ * FR-MSG-06..10 — one message to many employees. Everything that matters
+ * (admin-only, every recipient an active employee of the caller's own
+ * organization, <= 200, all-or-nothing, one audit entry) is enforced inside
+ * the send_bulk_message() database function (0020), so none of it is trusted
+ * from the browser; this action just calls it and passes the user-facing
+ * error text through.
+ */
+export async function sendBulkMessage(input: {
+  recipientIds: string[];
+  body?: string;
+  /** Storage path of the single shared upload, {organization_id}/bulk/{file}. */
+  imagePath?: string;
+  asGroup: boolean;
+  groupTitle?: string;
+  selectionSummary?: string;
+}): Promise<
+  ActionResult<{ mode: "individual" | "group"; recipientCount: number; conversationId: string | null }>
+> {
+  const requester = await requireProfile();
+  requireRole(requester, ["org_admin", "hr_admin", "super_admin"]);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("send_bulk_message", {
+    p_recipient_ids: input.recipientIds,
+    p_body: input.body?.trim() || null,
+    p_image_path: input.imagePath ?? null,
+    p_as_group: input.asGroup,
+    p_group_title: input.groupTitle?.trim() || null,
+    p_selection_summary: input.selectionSummary ?? null,
+  });
+
+  if (error || !data) return { ok: false, error: error?.message ?? "Could not send the message." };
+
+  const result = data as { mode: "individual" | "group"; recipient_count: number; conversation_id: string | null };
+  revalidatePath("/admin/messages");
+  revalidatePath("/me/messages");
+  return {
+    ok: true,
+    data: { mode: result.mode, recipientCount: result.recipient_count, conversationId: result.conversation_id },
+  };
+}
+
+/**
  * FR-COM-01/02/04 — post a message, optionally with an already-uploaded
  * image path (see uploadMessageImage below — upload happens client-side
  * directly to Storage so large images don't round-trip through this

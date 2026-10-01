@@ -51,7 +51,7 @@ export function ConversationList({
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                 {c.type === "broadcast" ? (
                   <Radio size={16} strokeWidth={2} />
-                ) : c.type === "department" ? (
+                ) : c.type === "department" || c.type === "group" ? (
                   <Users size={16} strokeWidth={2} />
                 ) : (
                   name.charAt(0).toUpperCase()

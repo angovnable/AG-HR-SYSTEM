@@ -35,13 +35,18 @@ export default async function EmployeeMessageThreadPage({
     conversation.type === "direct" ? otherParticipantName(people, profile.id) : undefined;
 
   // FR-COM-02: broadcast/department channels are Admin -> Employee only;
-  // an Employee can read them but not post. Direct conversations are
-  // two-way.
-  const canPost = conversation.type === "direct";
+  // an Employee can read them but not post. Direct and group (FR-MSG-08)
+  // conversations are two-way.
+  const canPost = conversation.type === "direct" || conversation.type === "group";
 
   return (
     <div className="space-y-4">
-      <h1 className="text-lg font-semibold">{conversationDisplayName(conversation, otherName)}</h1>
+      <div>
+        <h1 className="text-lg font-semibold">{conversationDisplayName(conversation, otherName)}</h1>
+        {conversation.type === "group" && (
+          <p className="text-xs text-muted">Group · {new Set(people.map((p) => p.profile_id)).size} people</p>
+        )}
+      </div>
       <MessageThread
         conversationId={conversationId}
         organizationId={profile.organization_id}

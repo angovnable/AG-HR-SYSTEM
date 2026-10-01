@@ -17,7 +17,13 @@ import { sortByLastActivity } from "@/lib/messaging/format";
  * comment), plus every broadcast/department channel. Ordered by last
  * activity; <InboxLiveUpdates /> refreshes it when messages arrive.
  */
-export default async function AdminMessagesPage() {
+export default async function AdminMessagesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ sent?: string }>;
+}) {
+  const { sent } = await searchParams;
+  const sentCount = Number.parseInt(sent ?? "", 10);
   const profile = await requireProfile();
   const supabase = await createClient();
 
@@ -30,6 +36,11 @@ export default async function AdminMessagesPage() {
   return (
     <div className="space-y-6">
       <InboxLiveUpdates />
+      {Number.isInteger(sentCount) && sentCount > 0 && sentCount <= 200 && (
+        <p role="status" className="rounded-lg bg-status-green-bg px-3 py-2 text-sm text-status-green">
+          Message sent to {sentCount} {sentCount === 1 ? "person" : "people"}. Each has it in their own conversation.
+        </p>
+      )}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold">Messages</h1>

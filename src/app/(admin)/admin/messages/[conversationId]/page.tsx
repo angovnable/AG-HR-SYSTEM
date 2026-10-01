@@ -44,6 +44,9 @@ export default async function AdminMessageThreadPage({
     <div className="space-y-4">
       <div>
         <h1 className="text-lg font-semibold">{conversationDisplayName(conversation, otherName)}</h1>
+        {conversation.type === "group" && (
+          <p className="text-xs text-muted">Group · {new Set(people.map((p) => p.profile_id)).size} people</p>
+        )}
       </div>
       <MessageThread
         conversationId={conversationId}

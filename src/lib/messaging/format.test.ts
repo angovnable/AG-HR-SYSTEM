@@ -100,4 +100,9 @@ describe("otherParticipantName", () => {
   it("returns undefined when only the caller is visible", () => {
     expect(otherParticipantName([people[0]], "me")).toBeUndefined();
   });
+
+  it("names a group thread by its title, with a generic fallback", () => {
+    expect(conversationDisplayName({ type: "group", department: null, title: "Kickoff team" })).toBe("Kickoff team");
+    expect(conversationDisplayName({ type: "group", department: null, title: null })).toBe("Group conversation");
+  });
 });

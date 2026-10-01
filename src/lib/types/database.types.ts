@@ -1911,6 +1911,18 @@ export type Database = {
         Args: { p_conversation_ids: string[]; p_include_senders?: boolean }
         Returns: { conversation_id: string; profile_id: string; full_name: string }[]
       }
+      can_read_message_attachment: { Args: { p_path: string }; Returns: boolean }
+      send_bulk_message: {
+        Args: {
+          p_recipient_ids: string[]
+          p_body: string | null
+          p_image_path?: string | null
+          p_as_group?: boolean
+          p_group_title?: string | null
+          p_selection_summary?: string | null
+        }
+        Returns: Json
+      }
       employee_department_on: {
         Args: { p_employee_id: string; p_date: string }
         Returns: string | null

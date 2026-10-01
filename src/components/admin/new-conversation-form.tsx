@@ -5,16 +5,24 @@ import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
+import { BulkMessageForm } from "@/components/admin/bulk-message-form";
 import { createChannel, getOrCreateDirectConversation } from "@/lib/messaging/actions";
+import type { Recipient } from "@/lib/recipients/selection";
 
-type Scope = "direct" | "broadcast" | "department";
+type Scope = "direct" | "multiple" | "broadcast" | "department";
 
 export function NewConversationForm({
   employees,
   departments,
+  organizationId,
+  recipients,
+  workLocations,
 }: {
   employees: { id: string; full_name: string; department: string | null }[];
   departments: { id: string; name: string }[];
+  organizationId: string;
+  recipients: Recipient[];
+  workLocations: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const [scope, setScope] = useState<Scope>("direct");
@@ -28,6 +36,7 @@ export function NewConversationForm({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (scope === "multiple") return; // handled by <BulkMessageForm />
     setError(null);
     setLoading(true);
 
@@ -55,11 +64,12 @@ export function NewConversationForm({
   }
 
   return (
-    <Card className="max-w-md space-y-4">
+    <Card className={(scope === "multiple" ? "max-w-2xl" : "max-w-md") + " space-y-4"}>
       <div className="flex gap-2">
         {(
           [
             { value: "direct", label: "Direct message" },
+            { value: "multiple", label: "Several people" },
             { value: "broadcast", label: "Broadcast" },
             { value: "department", label: "Department" },
           ] as const
@@ -80,6 +90,14 @@ export function NewConversationForm({
         ))}
       </div>
 
+      {scope === "multiple" ? (
+        <BulkMessageForm
+          organizationId={organizationId}
+          recipients={recipients}
+          departments={departments}
+          workLocations={workLocations}
+        />
+      ) : (
       <form onSubmit={handleSubmit} className="space-y-3">
         {error && <p className="text-sm text-status-red">{error}</p>}
 
@@ -135,6 +153,7 @@ export function NewConversationForm({
           Start conversation
         </Button>
       </form>
+      )}
     </Card>
   );
 }

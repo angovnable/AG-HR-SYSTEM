@@ -28,6 +28,7 @@ export function conversationDisplayName(
     return otherParticipantName?.trim() || "Direct message";
   }
   if (conversation.title?.trim()) return conversation.title;
+  if (conversation.type === "group") return "Group conversation";
   if (conversation.type === "department") {
     return conversation.department ? `${conversation.department} department` : "Department broadcast";
   }

@@ -23,6 +23,8 @@ const KNOWN_ACTIONS = [
   "department_reallocated",
   "role_changed",
   "employee_status_changed",
+  // Phase 18 — see lib/messaging/actions.ts (sendBulkMessage).
+  "bulk_message_sent",
 ] as const;
 
 const ACTION_LABEL: Record<string, string> = {
@@ -37,6 +39,7 @@ const ACTION_LABEL: Record<string, string> = {
   department_reallocated: "Department reallocated",
   role_changed: "Role changed",
   employee_status_changed: "Employee status changed",
+  bulk_message_sent: "Bulk message sent",
 };
 
 function formatMetadata(metadata: unknown): string {
