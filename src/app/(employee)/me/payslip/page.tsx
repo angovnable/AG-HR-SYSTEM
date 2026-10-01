@@ -3,10 +3,14 @@ import { requireProfile } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
 import { InfoTooltip } from "@/components/ui/info-tooltip";
 import { DownloadPayslipButton } from "@/components/employee/download-payslip-button";
+import { PayslipMonthPicker } from "@/components/employee/payslip-month-picker";
 
 function monthBounds(monthParam?: string) {
   const now = new Date();
-  const [year, month] = (monthParam ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`)
+  // Ignore anything that isn't YYYY-MM (a hand-edited URL would otherwise
+  // produce an Invalid Date and crash the render).
+  const valid = monthParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam) ? monthParam : undefined;
+  const [year, month] = (valid ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`)
     .split("-")
     .map(Number);
   const start = new Date(Date.UTC(year, month - 1, 1));
@@ -67,15 +71,7 @@ export default async function PayslipPage({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-xl font-semibold">Payslip</h1>
         <div className="flex items-center gap-2">
-          <form method="get">
-            <input
-              type="month"
-              name="month"
-              defaultValue={month}
-              onChange={(e) => e.target.form?.requestSubmit()}
-              className="h-9 rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-primary"
-            />
-          </form>
+          <PayslipMonthPicker value={month} />
           <DownloadPayslipButton period={month} hasSalary={profile.base_salary != null} />
         </div>
       </div>
