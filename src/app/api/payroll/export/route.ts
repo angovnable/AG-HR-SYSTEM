@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isValidPeriod, periodBounds } from "@/lib/payroll/period";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 
 function csvEscape(value: string | number): string {
@@ -12,46 +13,76 @@ export async function GET(request: Request) {
   requireRole(profile, ["org_admin", "hr_admin", "super_admin"]);
 
   const { searchParams } = new URL(request.url);
-  const start = searchParams.get("start");
-  const end = searchParams.get("end");
-  if (!start || !end) {
-    return NextResponse.json({ error: "start and end are required" }, { status: 400 });
+  const month = searchParams.get("month");
+  if (!isValidPeriod(month)) {
+    return NextResponse.json({ error: "month (YYYY-MM) is required" }, { status: 400 });
   }
+  const { start, end } = periodBounds(month);
 
   const supabase = await createClient();
-  const { data: employees } = await supabase
-    .from("profiles")
-    .select("id, full_name, base_salary")
-    .eq("role", "employee")
-    .order("full_name");
 
-  const { data: deductions } = await supabase
-    .from("deductions")
-    .select("employee_id, amount, is_reversed")
-    .gte("work_date", start)
-    .lte("work_date", end);
+  // Phase 19: a closed month exports from its snapshot, so the CSV always
+  // matches the payslips that were issued.
+  const { data: payPeriod } = await supabase
+    .from("pay_periods")
+    .select("status")
+    .eq("period", month)
+    .maybeSingle();
 
-  const totalsByEmployee = new Map<string, number>();
-  for (const d of deductions ?? []) {
-    if (d.is_reversed) continue;
-    totalsByEmployee.set(d.employee_id, (totalsByEmployee.get(d.employee_id) ?? 0) + Number(d.amount));
+  let rows: (string | number)[][];
+  if (payPeriod?.status === "closed") {
+    const { data: entries } = await supabase
+      .from("pay_period_entries")
+      .select("employee_id, base_salary, total_deductions, net_pay")
+      .eq("period", month);
+    const { data: people } = await supabase.from("profiles").select("id, full_name");
+    const names = new Map((people ?? []).map((p) => [p.id, p.full_name]));
+    rows = [
+      ["Employee", "Base Salary (KES)", "Total Deductions (KES)", "Net (KES)"],
+      ...(entries ?? [])
+        .map((e) => [
+          names.get(e.employee_id) ?? "Unknown",
+          e.base_salary == null ? "" : Number(e.base_salary).toFixed(2),
+          Number(e.total_deductions).toFixed(2),
+          e.net_pay == null ? "" : Number(e.net_pay).toFixed(2),
+        ])
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+    ];
+  } else {
+    const { data: employees } = await supabase
+      .from("profiles")
+      .select("id, full_name, base_salary")
+      .eq("role", "employee")
+      .order("full_name");
+
+    const { data: deductions } = await supabase
+      .from("deductions")
+      .select("employee_id, amount, is_reversed")
+      .gte("work_date", start)
+      .lte("work_date", end);
+
+    const totalsByEmployee = new Map<string, number>();
+    for (const d of deductions ?? []) {
+      if (d.is_reversed) continue;
+      totalsByEmployee.set(d.employee_id, (totalsByEmployee.get(d.employee_id) ?? 0) + Number(d.amount));
+    }
+
+    rows = [
+      ["Employee", "Base Salary (KES)", "Total Deductions (KES)", "Net (KES)"],
+      ...(employees ?? []).map((e) => {
+        const base = e.base_salary ?? 0;
+        const deducted = totalsByEmployee.get(e.id) ?? 0;
+        return [e.full_name, base.toFixed(2), deducted.toFixed(2), (base - deducted).toFixed(2)];
+      }),
+    ];
   }
-
-  const rows = [
-    ["Employee", "Base Salary (KES)", "Total Deductions (KES)", "Net (KES)"],
-    ...(employees ?? []).map((e) => {
-      const base = e.base_salary ?? 0;
-      const deducted = totalsByEmployee.get(e.id) ?? 0;
-      return [e.full_name, base.toFixed(2), deducted.toFixed(2), (base - deducted).toFixed(2)];
-    }),
-  ];
 
   const csv = rows.map((row) => row.map(csvEscape).join(",")).join("\n");
 
   return new NextResponse(csv, {
     headers: {
       "Content-Type": "text/csv",
-      "Content-Disposition": `attachment; filename="payroll-${start}-to-${end}.csv"`,
+      "Content-Disposition": `attachment; filename="payroll-${month}${payPeriod?.status === "closed" ? "-closed" : ""}.csv"`,
     },
   });
 }

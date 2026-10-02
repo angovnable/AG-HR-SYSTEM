@@ -2,21 +2,8 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
 import { InfoTooltip } from "@/components/ui/info-tooltip";
+import { resolvePeriod } from "@/lib/payroll/period";
 import { DownloadPayslipButton } from "@/components/employee/download-payslip-button";
-
-function monthBounds(monthParam?: string) {
-  const now = new Date();
-  const [year, month] = (monthParam ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`)
-    .split("-")
-    .map(Number);
-  const start = new Date(Date.UTC(year, month - 1, 1));
-  const end = new Date(Date.UTC(year, month, 0));
-  return {
-    month: `${year}-${String(month).padStart(2, "0")}`,
-    start: start.toISOString().slice(0, 10),
-    end: end.toISOString().slice(0, 10),
-  };
-}
 
 /** SRS 4.1.2, Heuristic 10 — Help and documentation: the actual rule
  *  behind a deduction, not just its label and amount. */
@@ -46,26 +33,64 @@ export default async function PayslipPage({
 }) {
   const profile = await requireProfile();
   const { month: monthParam } = await searchParams;
-  const { month, start, end } = monthBounds(monthParam);
+  const { period: month, start, end } = resolvePeriod(monthParam);
 
   const supabase = await createClient();
-  const { data: deductions } = await supabase
-    .from("deductions")
-    .select("work_date, deduction_type, amount, hours_late, is_reversed, adjustment_reason")
+  // Phase 19: once the month is closed, show the frozen snapshot — what the
+  // payslip PDF contains — rather than today's live figures.
+  const { data: entry } = await supabase
+    .from("pay_period_entries")
+    .select("base_salary, total_deductions, lines")
     .eq("employee_id", profile.id)
-    .gte("work_date", start)
-    .lte("work_date", end)
-    .order("work_date", { ascending: false });
+    .eq("period", month)
+    .maybeSingle();
 
-  const total = (deductions ?? [])
-    .filter((d) => !d.is_reversed)
-    .reduce((sum, d) => sum + Number(d.amount), 0);
-  const base = profile.base_salary ?? 0;
+  type Row = {
+    work_date: string;
+    deduction_type: string;
+    amount: number;
+    hours_late: number | null;
+    is_reversed: boolean;
+    adjustment_reason: string | null;
+  };
+  let deductions: Row[];
+  let total: number;
+  let base: number;
+  if (entry) {
+    const lines = (entry.lines ?? []) as { work_date: string; type: string; amount: number; reason: string | null }[];
+    deductions = lines
+      .map((l) => ({
+        work_date: l.work_date,
+        deduction_type: l.type,
+        amount: Number(l.amount),
+        hours_late: null,
+        is_reversed: false,
+        adjustment_reason: l.reason,
+      }))
+      .reverse();
+    total = Number(entry.total_deductions);
+    base = Number(entry.base_salary ?? 0);
+  } else {
+    const { data } = await supabase
+      .from("deductions")
+      .select("work_date, deduction_type, amount, hours_late, is_reversed, adjustment_reason")
+      .eq("employee_id", profile.id)
+      .gte("work_date", start)
+      .lte("work_date", end)
+      .order("work_date", { ascending: false });
+    deductions = (data ?? []).map((d) => ({ ...d, amount: Number(d.amount) }));
+    total = deductions.filter((d) => !d.is_reversed).reduce((sum, d) => sum + d.amount, 0);
+    base = profile.base_salary ?? 0;
+  }
+  const hasSalary = entry ? entry.base_salary != null : profile.base_salary != null;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-xl font-semibold">Payslip</h1>
+        <div>
+          <h1 className="text-xl font-semibold">Payslip</h1>
+          {entry && <p className="text-xs text-muted">This month is closed — these figures are final.</p>}
+        </div>
         <div className="flex items-center gap-2">
           <form method="get">
             <input
@@ -76,11 +101,11 @@ export default async function PayslipPage({
               className="h-9 rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-primary"
             />
           </form>
-          <DownloadPayslipButton period={month} hasSalary={profile.base_salary != null} />
+          <DownloadPayslipButton period={month} hasSalary={hasSalary} />
         </div>
       </div>
 
-      {profile.base_salary == null ? (
+      {!hasSalary ? (
         <Card className="text-sm text-muted">
           Your base salary hasn&apos;t been set yet — contact your administrator.
         </Card>
@@ -104,7 +129,7 @@ export default async function PayslipPage({
       <div>
         <p className="mb-2 text-sm font-medium">Deduction breakdown</p>
         <div className="space-y-2">
-          {deductions?.map((d, i) => (
+          {deductions.map((d, i) => (
             <Card key={i} className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
@@ -128,7 +153,7 @@ export default async function PayslipPage({
               </span>
             </Card>
           ))}
-          {deductions?.length === 0 && (
+          {deductions.length === 0 && (
             <Card className="text-center text-sm text-muted">
               No deductions this month.
             </Card>

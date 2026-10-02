@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireProfile, requireRole } from "@/lib/auth/session";
+import { isValidPeriod } from "@/lib/payroll/period";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -212,5 +213,40 @@ export async function reverseDeduction(
   });
 
   revalidatePath("/admin/payroll");
+  return { ok: true };
+}
+
+/**
+ * Phase 19 (FR-PRD-02) — close a pay month. The RPC does the real work and
+ * the real checks (admin-only, month has ended, last day-close has run,
+ * snapshot written, audited); this just calls it and refreshes the pages.
+ */
+export async function closePayPeriod(period: string): Promise<ActionResult> {
+  const requester = await requireProfile();
+  requireRole(requester, ["org_admin", "hr_admin", "super_admin"]);
+  if (!isValidPeriod(period)) return { ok: false, error: "Invalid pay period." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("close_pay_period", { p_period: period });
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/admin/payroll");
+  revalidatePath("/me/payslip");
+  return { ok: true };
+}
+
+/** Phase 19 (FR-PRD-05) — reopen a closed month; a reason is mandatory and audited. */
+export async function reopenPayPeriod(period: string, reason: string): Promise<ActionResult> {
+  const requester = await requireProfile();
+  requireRole(requester, ["org_admin", "hr_admin", "super_admin"]);
+  if (!isValidPeriod(period)) return { ok: false, error: "Invalid pay period." };
+  if (!reason.trim()) return { ok: false, error: "Give a reason for reopening this period." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reopen_pay_period", { p_period: period, p_reason: reason });
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/admin/payroll");
+  revalidatePath("/me/payslip");
   return { ok: true };
 }

@@ -36,7 +36,9 @@
  *   NotificationType - notifications.type           - 0006_messaging.sql,
  *                      widened by 0012_document_management.sql to add
  *                      'document_expiring'/'contract_expiring', and by
- *                      0018_messaging_repair.sql to add 'new_message'
+ *                      0018_messaging_repair.sql to add 'new_message', and by
+ *                      0021_pay_periods.sql to add 'pay_period_blocked'
+ *   PayPeriodStatus  - pay_periods.status             - 0021_pay_periods.sql
  *   EmploymentType   - profiles.employment_type      - 0011_org_structure.sql
  *   DocumentType     - employee_documents.document_type - 0012_document_management.sql
  *   ReviewType       - performance_reviews.review_type  - 0013_performance.sql
@@ -72,7 +74,10 @@ export type NotificationType =
   | "day_close_summary"
   | "document_expiring"
   | "contract_expiring"
-  | "new_message";
+  | "new_message"
+  | "pay_period_blocked";
+
+export type PayPeriodStatus = "open" | "closed";
 
 export type EmploymentType = "permanent" | "contract" | "probation" | "intern";
 

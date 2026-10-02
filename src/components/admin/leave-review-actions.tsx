@@ -30,6 +30,9 @@ export function LeaveReviewActions({
         setError(result.error);
         return;
       }
+      // The request leaves the pending list on refresh, so a warning can't
+      // live in this component's state — surface it before it unmounts.
+      if (result.warning) window.alert(result.warning);
       router.refresh();
     });
   }

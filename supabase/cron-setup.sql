@@ -52,3 +52,17 @@ select cron.schedule(
 );
 
 -- To unschedule: select cron.unschedule('check-expiring-documents');
+
+-- ---------------------------------------------------------------------
+-- Phase 19 — ensure_pay_periods() (see 0021_pay_periods.sql).
+-- Opens the current Africa/Nairobi month for every organization. Runs at
+-- 00:05 UTC = 03:05 EAT, i.e. after Nairobi midnight, and is idempotent, so
+-- running it every day (not just on the 1st) also self-heals a missed run.
+-- ---------------------------------------------------------------------
+select cron.schedule(
+  'ensure-pay-periods',
+  '5 0 * * *',
+  $$select public.ensure_pay_periods();$$
+);
+
+-- To unschedule: select cron.unschedule('ensure-pay-periods');

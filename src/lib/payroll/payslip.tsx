@@ -2,6 +2,7 @@ import "server-only";
 import { renderToBuffer } from "@react-pdf/renderer";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database.types";
+import { periodBounds } from "@/lib/payroll/period";
 import { PayslipDocument, type PayslipData } from "@/lib/payroll/payslip-template";
 
 /**
@@ -55,12 +56,7 @@ function periodLabel(period: string): string {
   });
 }
 
-export function periodBounds(period: string): { start: string; end: string } {
-  const [year, month] = period.split("-").map(Number);
-  const start = new Date(Date.UTC(year, month - 1, 1));
-  const end = new Date(Date.UTC(year, month, 0));
-  return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
-}
+export { periodBounds };
 
 type EmployeeForPayslip = {
   id: string;
@@ -85,22 +81,42 @@ export async function generatePayslipPdf(
 ): Promise<Buffer> {
   const { start, end } = periodBounds(period);
 
-  const [{ data: deductions }, departmentName] = await Promise.all([
-    supabase
+  // FR-PRD-04: a closed period is rendered from its snapshot, so the PDF can
+  // never drift from what was approved — no matter what happens to live data.
+  const { data: entry } = await supabase
+    .from("pay_period_entries")
+    .select("base_salary, total_deductions, net_pay, lines")
+    .eq("employee_id", employee.id)
+    .eq("period", period)
+    .maybeSingle();
+
+  const departmentName = await resolveDepartmentName(supabase, employee, end);
+
+  let rows: { work_date: string; deduction_type: string; amount: number; is_reversed: boolean }[];
+  let baseSalary: number;
+  let totalDeductions: number;
+  if (entry) {
+    const lines = (entry.lines ?? []) as { work_date: string; type: string; amount: number }[];
+    rows = lines.map((l) => ({
+      work_date: l.work_date,
+      deduction_type: l.type,
+      amount: Number(l.amount),
+      is_reversed: false,
+    }));
+    baseSalary = Number(entry.base_salary ?? 0);
+    totalDeductions = Number(entry.total_deductions);
+  } else {
+    const { data: deductions } = await supabase
       .from("deductions")
       .select("work_date, deduction_type, amount, is_reversed")
       .eq("employee_id", employee.id)
       .gte("work_date", start)
       .lte("work_date", end)
-      .order("work_date"),
-    resolveDepartmentName(supabase, employee, end),
-  ]);
-
-  const rows = deductions ?? [];
-  const totalDeductions = rows
-    .filter((d) => !d.is_reversed)
-    .reduce((sum, d) => sum + Number(d.amount), 0);
-  const baseSalary = employee.base_salary ?? 0;
+      .order("work_date");
+    rows = (deductions ?? []).map((d) => ({ ...d, amount: Number(d.amount) }));
+    totalDeductions = rows.filter((d) => !d.is_reversed).reduce((sum, d) => sum + d.amount, 0);
+    baseSalary = employee.base_salary ?? 0;
+  }
 
   const data: PayslipData = {
     organizationName,
@@ -112,15 +128,10 @@ export async function generatePayslipPdf(
     },
     periodLabel: periodLabel(period),
     baseSalary,
-    deductions: rows.map((d) => ({
-      work_date: d.work_date,
-      deduction_type: d.deduction_type,
-      amount: Number(d.amount),
-      is_reversed: d.is_reversed,
-    })),
+    deductions: rows,
     totalDeductions,
     netPay: baseSalary - totalDeductions,
-    generatedAt: new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC",
+    generatedAt: new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 16).replace("T", " ") + " EAT",
   };
 
   return renderToBuffer(<PayslipDocument data={data} />);
@@ -168,13 +179,26 @@ export async function ensurePayslipDocument(
 ): Promise<{ documentId: string; filePath: string; created: boolean }> {
   const filePath = payslipFilePath(params.organizationId, params.employee.id, params.period);
 
-  if (!params.force) {
+  let force = params.force ?? false;
+  if (!force) {
     const { data: existing } = await supabase
       .from("employee_documents")
-      .select("id, file_path")
+      .select("id, file_path, uploaded_at")
       .eq("file_path", filePath)
       .maybeSingle();
-    if (existing) return { documentId: existing.id, filePath, created: false };
+    if (existing) {
+      // A PDF made before the period was (re)closed is stale: the snapshot is
+      // the source of truth, so re-render once instead of serving old figures.
+      const { data: entry } = await supabase
+        .from("pay_period_entries")
+        .select("created_at")
+        .eq("employee_id", params.employee.id)
+        .eq("period", params.period)
+        .maybeSingle();
+      const stale = !!entry && new Date(entry.created_at) > new Date(existing.uploaded_at);
+      if (!stale) return { documentId: existing.id, filePath, created: false };
+      force = true;
+    }
   }
 
   const pdfBuffer = await generatePayslipPdf(supabase, params.organizationName, params.employee, params.period);
@@ -184,7 +208,7 @@ export async function ensurePayslipDocument(
     .upload(filePath, pdfBuffer, { contentType: "application/pdf", upsert: true });
   if (uploadError) throw new Error(uploadError.message);
 
-  if (params.force) {
+  if (force) {
     // Overwrite convention for a re-generated period: replace the row's
     // metadata rather than insert a second row against the same
     // (now-overwritten) file_path, which is unique.

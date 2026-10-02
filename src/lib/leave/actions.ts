@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
+import { nairobiToday } from "@/lib/payroll/period";
 
-type ActionResult = { ok: true } | { ok: false; error: string };
+type ActionResult = { ok: true; warning?: string } | { ok: false; error: string };
 
 /** FR-LV-01 — Employee submits a leave request. */
 export async function submitLeaveRequest(input: {
@@ -101,19 +102,25 @@ export async function reviewLeaveRequest(input: {
 
   if (updateError) return { ok: false, error: updateError.message };
 
+  let warning: string | undefined;
   if (input.decision === "approved") {
-    await applyRetroactiveLeaveExemption({
+    const { blockedDates } = await applyRetroactiveLeaveExemption({
       employeeId: leaveRequest.employee_id,
       startDate: leaveRequest.start_date,
       endDate: leaveRequest.end_date,
       organizationId: requester.organization_id,
       actorId: requester.id,
     });
+    if (blockedDates.length > 0) {
+      warning =
+        `Leave approved, but deductions on ${blockedDates.join(", ")} are in a closed pay period and were not reversed. ` +
+        "Reopen the period on the Payroll page, then reverse them.";
+    }
   }
 
   revalidatePath("/admin/leave");
   revalidatePath("/me/leave");
-  return { ok: true };
+  return { ok: true, warning };
 }
 
 /**
@@ -127,12 +134,14 @@ export async function reviewLeaveRequest(input: {
 export async function bulkReviewLeaveRequests(input: {
   requestIds: string[];
   decision: "approved" | "rejected";
-}): Promise<{ ok: true } | { ok: false; error: string; failedIds: string[] }> {
+}): Promise<{ ok: true; warning?: string } | { ok: false; error: string; failedIds: string[] }> {
   const failedIds: string[] = [];
+  const warnings: string[] = [];
 
   for (const requestId of input.requestIds) {
     const result = await reviewLeaveRequest({ requestId, decision: input.decision });
     if (!result.ok) failedIds.push(requestId);
+    else if (result.warning) warnings.push(result.warning);
   }
 
   if (failedIds.length > 0) {
@@ -146,7 +155,7 @@ export async function bulkReviewLeaveRequests(input: {
     };
   }
 
-  return { ok: true };
+  return { ok: true, warning: warnings.length > 0 ? warnings.join("\n\n") : undefined };
 }
 
 async function applyRetroactiveLeaveExemption(params: {
@@ -155,11 +164,13 @@ async function applyRetroactiveLeaveExemption(params: {
   endDate: string;
   organizationId: string;
   actorId: string;
-}) {
+}): Promise<{ blockedDates: string[] }> {
   const supabase = await createClient();
-  const today = new Date().toISOString().slice(0, 10);
+  const blockedDates: string[] = [];
+  // Nairobi "today" (Phase 19) — not the server's UTC clock.
+  const today = nairobiToday();
   const end = params.endDate < today ? params.endDate : today;
-  if (params.startDate > end) return; // entire range is in the future — nothing to fix retroactively
+  if (params.startDate > end) return { blockedDates }; // entire range is in the future — nothing to fix retroactively
 
   for (
     let d = new Date(params.startDate + "T00:00:00Z");
@@ -198,7 +209,7 @@ async function applyRetroactiveLeaveExemption(params: {
       .maybeSingle();
 
     if (existingDeduction) {
-      await supabase
+      const { error: reverseError } = await supabase
         .from("deductions")
         .update({
           is_reversed: true,
@@ -207,6 +218,14 @@ async function applyRetroactiveLeaveExemption(params: {
           reversed_at: new Date().toISOString(),
         })
         .eq("id", existingDeduction.id);
+
+      if (reverseError) {
+        // Phase 19: the deduction sits in a closed pay period (the guard
+        // trigger refuses the reversal). Report it instead of silently
+        // leaving the employee charged for a day of approved leave.
+        blockedDates.push(workDate);
+        continue;
+      }
 
       await supabase.from("audit_log").insert({
         organization_id: params.organizationId,
@@ -219,6 +238,7 @@ async function applyRetroactiveLeaveExemption(params: {
       });
     }
   }
+  return { blockedDates };
 }
 
 /** Admin adds/edits a leave type and its annual entitlement. */

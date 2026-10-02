@@ -25,6 +25,9 @@ const KNOWN_ACTIONS = [
   "employee_status_changed",
   // Phase 18 — see lib/messaging/actions.ts (sendBulkMessage).
   "bulk_message_sent",
+  // Phase 19 — see supabase/migrations/0021_pay_periods.sql.
+  "pay_period_closed",
+  "pay_period_reopened",
 ] as const;
 
 const ACTION_LABEL: Record<string, string> = {
@@ -40,6 +43,8 @@ const ACTION_LABEL: Record<string, string> = {
   role_changed: "Role changed",
   employee_status_changed: "Employee status changed",
   bulk_message_sent: "Bulk message sent",
+  pay_period_closed: "Pay period closed",
+  pay_period_reopened: "Pay period reopened",
 };
 
 function formatMetadata(metadata: unknown): string {

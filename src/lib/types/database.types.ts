@@ -1207,6 +1207,96 @@ export type Database = {
           },
         ]
       }
+      pay_period_entries: {
+        Row: {
+          base_salary: number | null
+          created_at: string
+          deduction_count: number
+          employee_id: string
+          id: string
+          lines: Json
+          net_pay: number | null
+          organization_id: string
+          pay_period_id: string
+          period: string
+          total_deductions: number
+        }
+        Insert: {
+          base_salary?: number | null
+          created_at?: string
+          deduction_count?: number
+          employee_id: string
+          id?: string
+          lines?: Json
+          net_pay?: number | null
+          organization_id: string
+          pay_period_id: string
+          period: string
+          total_deductions?: number
+        }
+        Update: {
+          base_salary?: number | null
+          created_at?: string
+          deduction_count?: number
+          employee_id?: string
+          id?: string
+          lines?: Json
+          net_pay?: number | null
+          organization_id?: string
+          pay_period_id?: string
+          period?: string
+          total_deductions?: number
+        }
+        Relationships: []
+      }
+      pay_periods: {
+        Row: {
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          end_date: string
+          id: string
+          organization_id: string
+          period: string
+          reopen_reason: string | null
+          reopened_at: string | null
+          reopened_by: string | null
+          start_date: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          closed_at?: string | null
+          closed_by?: string | null
+          created_at?: string
+          end_date: string
+          id?: string
+          organization_id: string
+          period: string
+          reopen_reason?: string | null
+          reopened_at?: string | null
+          reopened_by?: string | null
+          start_date: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          closed_at?: string | null
+          closed_by?: string | null
+          created_at?: string
+          end_date?: string
+          id?: string
+          organization_id?: string
+          period?: string
+          reopen_reason?: string | null
+          reopened_at?: string | null
+          reopened_by?: string | null
+          start_date?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       organization_settings: {
         Row: {
           created_at: string
@@ -1912,6 +2002,10 @@ export type Database = {
         Returns: { conversation_id: string; profile_id: string; full_name: string }[]
       }
       can_read_message_attachment: { Args: { p_path: string }; Returns: boolean }
+      close_pay_period: { Args: { p_period: string }; Returns: Json }
+      reopen_pay_period: { Args: { p_period: string; p_reason: string }; Returns: Json }
+      nairobi_today: { Args: Record<PropertyKey, never>; Returns: string }
+      pay_period_of: { Args: { p_date: string }; Returns: string }
       send_bulk_message: {
         Args: {
           p_recipient_ids: string[]

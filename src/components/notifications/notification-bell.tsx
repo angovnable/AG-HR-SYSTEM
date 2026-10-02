@@ -25,6 +25,7 @@ const TYPE_ICON: Record<NotificationType, string> = {
   document_expiring: "📄",
   contract_expiring: "📑",
   new_message: "💬",
+  pay_period_blocked: "🔒",
 };
 
 /**

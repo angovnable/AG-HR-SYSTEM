@@ -60,6 +60,7 @@ export function LeaveBulkReview({ pending }: { pending: PendingLeaveRequest[] })
         return;
       }
       setSelected(new Set());
+      if (result.warning) window.alert(result.warning);
       router.refresh();
     });
   }

@@ -4,19 +4,18 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
 import { BulkGeneratePayslipsButton } from "@/components/admin/bulk-generate-payslips-button";
+import { PayPeriodControls } from "@/components/admin/pay-period-controls";
+import { canClosePeriod, periodCloseAllowedAt, resolvePeriod } from "@/lib/payroll/period";
 
-function monthBounds(monthParam?: string) {
-  const now = new Date();
-  const [year, month] = (monthParam ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`)
-    .split("-")
-    .map(Number);
-  const start = new Date(Date.UTC(year, month - 1, 1));
-  const end = new Date(Date.UTC(year, month, 0));
-  return {
-    month: `${year}-${String(month).padStart(2, "0")}`,
-    start: start.toISOString().slice(0, 10),
-    end: end.toISOString().slice(0, 10),
-  };
+function formatEat(date: Date): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Nairobi",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
 }
 
 export default async function PayrollPage({
@@ -28,7 +27,7 @@ export default async function PayrollPage({
   requireRole(profile, ["org_admin", "hr_admin", "super_admin"]);
 
   const { month: monthParam } = await searchParams;
-  const { month, start, end } = monthBounds(monthParam);
+  const { period: month, start, end } = resolvePeriod(monthParam);
 
   const supabase = await createClient();
   const { data: employees } = await supabase
@@ -37,26 +36,57 @@ export default async function PayrollPage({
     .eq("role", "employee")
     .order("full_name");
 
-  const { data: deductions } = await supabase
-    .from("deductions")
-    .select("employee_id, amount, is_reversed")
-    .gte("work_date", start)
-    .lte("work_date", end);
+  const { data: payPeriod } = await supabase
+    .from("pay_periods")
+    .select("status, closed_at")
+    .eq("period", month)
+    .maybeSingle();
+  const isClosed = payPeriod?.status === "closed";
 
+  // FR-PRD-04: a closed month reads from its snapshot; an open one is live.
   const totalsByEmployee = new Map<string, number>();
-  for (const d of deductions ?? []) {
-    if (d.is_reversed) continue;
-    totalsByEmployee.set(d.employee_id, (totalsByEmployee.get(d.employee_id) ?? 0) + Number(d.amount));
+  const baseByEmployee = new Map<string, number | null>();
+  if (isClosed) {
+    const { data: entries } = await supabase
+      .from("pay_period_entries")
+      .select("employee_id, base_salary, total_deductions")
+      .eq("period", month);
+    for (const e of entries ?? []) {
+      totalsByEmployee.set(e.employee_id, Number(e.total_deductions));
+      baseByEmployee.set(e.employee_id, e.base_salary);
+    }
+  } else {
+    const { data: deductions } = await supabase
+      .from("deductions")
+      .select("employee_id, amount, is_reversed")
+      .gte("work_date", start)
+      .lte("work_date", end);
+    for (const d of deductions ?? []) {
+      if (d.is_reversed) continue;
+      totalsByEmployee.set(d.employee_id, (totalsByEmployee.get(d.employee_id) ?? 0) + Number(d.amount));
+    }
   }
+  const salaryOf = (e: { id: string; base_salary: number | null }) =>
+    isClosed ? (baseByEmployee.get(e.id) ?? null) : e.base_salary;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold">Payroll</h1>
-          <p className="text-sm text-muted">{start} to {end}</p>
+          <p className="text-sm text-muted">
+            {start} to {end}
+            {isClosed ? " · figures frozen from the closing snapshot" : ""}
+          </p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+          <PayPeriodControls
+            period={month}
+            status={isClosed ? "closed" : "open"}
+            canClose={canClosePeriod(month)}
+            closeAllowedLabel={`from ${formatEat(periodCloseAllowedAt(month))} EAT`}
+            closedAt={payPeriod?.closed_at ? formatEat(new Date(payPeriod.closed_at)) : null}
+          />
           <form method="get" className="flex items-center gap-2">
             <input
               type="month"
@@ -69,7 +99,7 @@ export default async function PayrollPage({
             </button>
           </form>
           <a
-            href={`/api/payroll/export?start=${start}&end=${end}`}
+            href={`/api/payroll/export?month=${month}`}
             className="flex items-center justify-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium"
           >
             <Download size={14} />
@@ -95,18 +125,19 @@ export default async function PayrollPage({
             <tbody>
               {employees?.map((employee) => {
                 const deducted = totalsByEmployee.get(employee.id) ?? 0;
-                const base = employee.base_salary ?? 0;
+                const salary = salaryOf(employee);
+                const base = salary ?? 0;
                 return (
                   <tr key={employee.id} className="border-b border-border last:border-0">
                     <td className="px-4 py-3 font-medium">{employee.full_name}</td>
                     <td className="px-4 py-3 text-right">
-                      {employee.base_salary != null ? `KES ${base.toLocaleString()}` : "Not set"}
+                      {salary != null ? `KES ${base.toLocaleString()}` : "Not set"}
                     </td>
                     <td className="px-4 py-3 text-right text-status-red">
                       {deducted > 0 ? `-KES ${deducted.toLocaleString()}` : "—"}
                     </td>
                     <td className="px-4 py-3 text-right font-medium">
-                      {employee.base_salary != null ? `KES ${(base - deducted).toLocaleString()}` : "—"}
+                      {salary != null ? `KES ${(base - deducted).toLocaleString()}` : "—"}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link
@@ -135,14 +166,15 @@ export default async function PayrollPage({
       <div className="space-y-3 md:hidden">
         {employees?.map((employee) => {
           const deducted = totalsByEmployee.get(employee.id) ?? 0;
-          const base = employee.base_salary ?? 0;
+          const salary = salaryOf(employee);
+                const base = salary ?? 0;
           return (
             <Card key={employee.id} className="space-y-3">
               <p className="font-medium">{employee.full_name}</p>
               <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
                 <dt className="text-xs text-muted">Base salary</dt>
                 <dd className="text-right">
-                  {employee.base_salary != null ? `KES ${base.toLocaleString()}` : "Not set"}
+                  {salary != null ? `KES ${base.toLocaleString()}` : "Not set"}
                 </dd>
                 <dt className="text-xs text-muted">Deductions</dt>
                 <dd className="text-right text-status-red">
@@ -150,7 +182,7 @@ export default async function PayrollPage({
                 </dd>
                 <dt className="text-xs text-muted">Net</dt>
                 <dd className="text-right font-medium">
-                  {employee.base_salary != null ? `KES ${(base - deducted).toLocaleString()}` : "—"}
+                  {salary != null ? `KES ${(base - deducted).toLocaleString()}` : "—"}
                 </dd>
               </dl>
               <div className="border-t border-border pt-3 text-right">
