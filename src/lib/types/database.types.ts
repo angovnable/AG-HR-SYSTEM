@@ -1403,22 +1403,31 @@ export type Database = {
       }
       organizations: {
         Row: {
+          address_line: string | null
+          brand_color: string | null
           created_at: string
           id: string
+          logo_path: string | null
           name: string
           status: string
           updated_at: string
         }
         Insert: {
+          address_line?: string | null
+          brand_color?: string | null
           created_at?: string
           id?: string
+          logo_path?: string | null
           name: string
           status?: string
           updated_at?: string
         }
         Update: {
+          address_line?: string | null
+          brand_color?: string | null
           created_at?: string
           id?: string
+          logo_path?: string | null
           name?: string
           status?: string
           updated_at?: string
@@ -2066,6 +2075,8 @@ export type Database = {
       reverse_bonus: { Args: { p_bonus_id: string; p_reason: string }; Returns: undefined }
       close_pay_period: { Args: { p_period: string }; Returns: Json }
       reopen_pay_period: { Args: { p_period: string; p_reason: string }; Returns: Json }
+      update_organization_branding: { Args: { p_brand_color: string | null; p_address_line: string | null }; Returns: undefined }
+      set_organization_logo: { Args: { p_logo_path: string | null }; Returns: undefined }
       nairobi_today: { Args: Record<PropertyKey, never>; Returns: string }
       pay_period_of: { Args: { p_date: string }; Returns: string }
       send_bulk_message: {

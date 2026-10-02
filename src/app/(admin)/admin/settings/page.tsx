@@ -8,6 +8,8 @@ import { CheckExpiringDocumentsCard } from "@/components/admin/check-expiring-do
 import { LeaveTypesManager } from "@/components/admin/leave-types-manager";
 import { HolidaysManager } from "@/components/admin/holidays-manager";
 import { MfaSecurityCard } from "@/components/admin/mfa-security-card";
+import { BrandingForm } from "@/components/admin/branding-form";
+import { getOrganizationBranding } from "@/lib/branding/queries";
 import { Card } from "@/components/ui/card";
 
 export default async function SettingsPage() {
@@ -20,6 +22,8 @@ export default async function SettingsPage() {
     .select("late_deduction_rate_kes_per_hour, working_days_per_month, working_days_of_week, document_expiry_alert_days, inactivity_timeout_minutes")
     .eq("organization_id", profile.organization_id)
     .single();
+
+  const branding = await getOrganizationBranding(supabase, profile.organization_id);
 
   const { data: leaveTypes } = await supabase
     .from("leave_types")
@@ -47,6 +51,18 @@ export default async function SettingsPage() {
           have more than one site with different hours.
         </p>
       </div>
+
+      {branding && (
+        <BrandingForm
+          organizationId={profile.organization_id}
+          organizationName={branding.name}
+          initial={{
+            brandColor: branding.savedBrandColor,
+            addressLine: branding.addressLine,
+            logoUrl: branding.logoUrl,
+          }}
+        />
+      )}
 
       {settings && (
         <OrganizationSettingsForm

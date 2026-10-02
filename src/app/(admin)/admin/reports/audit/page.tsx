@@ -31,6 +31,10 @@ const KNOWN_ACTIONS = [
   // Phase 20 — see supabase/migrations/0022_bonuses.sql.
   "bonus_awarded",
   "bonus_reversed",
+  // Phase 22 — see supabase/migrations/0024_organization_branding.sql.
+  "organization_branding_updated",
+  "organization_logo_changed",
+  "organization_logo_removed",
 ] as const;
 
 const ACTION_LABEL: Record<string, string> = {
@@ -50,6 +54,9 @@ const ACTION_LABEL: Record<string, string> = {
   pay_period_reopened: "Pay period reopened",
   bonus_awarded: "Bonus awarded",
   bonus_reversed: "Bonus reversed",
+  organization_branding_updated: "Branding updated",
+  organization_logo_changed: "Organisation logo changed",
+  organization_logo_removed: "Organisation logo removed",
 };
 
 function formatMetadata(metadata: unknown): string {
