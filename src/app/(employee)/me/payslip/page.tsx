@@ -5,6 +5,20 @@ import { InfoTooltip } from "@/components/ui/info-tooltip";
 import { resolvePeriod } from "@/lib/payroll/period";
 import { DownloadPayslipButton } from "@/components/employee/download-payslip-button";
 
+function monthBounds(monthParam?: string) {
+  const now = new Date();
+  const [year, month] = (monthParam ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`)
+    .split("-")
+    .map(Number);
+  const start = new Date(Date.UTC(year, month - 1, 1));
+  const end = new Date(Date.UTC(year, month, 0));
+  return {
+    month: `${year}-${String(month).padStart(2, "0")}`,
+    start: start.toISOString().slice(0, 10),
+    end: end.toISOString().slice(0, 10),
+  };
+}
+
 /** SRS 4.1.2, Heuristic 10 — Help and documentation: the actual rule
  *  behind a deduction, not just its label and amount. */
 function explainDeduction(d: {
@@ -101,7 +115,7 @@ export default async function PayslipPage({
               className="h-9 rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-primary"
             />
           </form>
-          <DownloadPayslipButton period={month} hasSalary={hasSalary} />
+          <DownloadPayslipButton period={month} hasSalary={profile.base_salary != null} />
         </div>
       </div>
 

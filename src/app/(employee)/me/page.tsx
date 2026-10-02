@@ -8,35 +8,33 @@ export default async function EmployeeHomePage() {
   const profile = await requireProfile();
   const supabase = await createClient();
 
-  const locationName = profile.work_location_id
-    ? (
-        await supabase
-          .from("work_locations")
-          .select("name")
-          .eq("id", profile.work_location_id)
-          .single()
-      ).data?.name ?? null
-    : null;
-
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
 
-  const { data: todayEvents } = await supabase
-    .from("attendance_events")
-    .select("event_type, client_captured_at")
-    .eq("employee_id", profile.id)
-    .gte("client_captured_at", todayStart.toISOString())
-    .order("client_captured_at", { ascending: true });
+  // Independent queries — run them together instead of one after another.
+  const [locationResult, eventsResult, statusResult] = await Promise.all([
+    profile.work_location_id
+      ? supabase.from("work_locations").select("name").eq("id", profile.work_location_id).single()
+      : Promise.resolve({ data: null }),
+    supabase
+      .from("attendance_events")
+      .select("event_type, client_captured_at")
+      .eq("employee_id", profile.id)
+      .gte("client_captured_at", todayStart.toISOString())
+      .order("client_captured_at", { ascending: true }),
+    supabase
+      .from("attendance_days")
+      .select("status, minutes_late")
+      .eq("employee_id", profile.id)
+      .eq("work_date", new Date().toISOString().slice(0, 10))
+      .maybeSingle(),
+  ]);
+  const locationName = locationResult.data?.name ?? null;
+  const todayEvents = eventsResult.data;
+  const todayStatus = statusResult.data;
 
   const lastEvent = todayEvents?.[todayEvents.length - 1];
   const nextEventType = lastEvent?.event_type === "clock_in" ? "clock_out" : "clock_in";
-
-  const { data: todayStatus } = await supabase
-    .from("attendance_days")
-    .select("status, minutes_late")
-    .eq("employee_id", profile.id)
-    .eq("work_date", new Date().toISOString().slice(0, 10))
-    .maybeSingle();
 
   return (
     <div className="space-y-4">

@@ -1,21 +1,47 @@
-// Minimal service worker: exists mainly so the app is installable as a
-// PWA (browsers require an active service worker for the install
-// prompt). It deliberately does NOT implement an offline-first asset
-// cache — that's a bigger commitment (cache invalidation on every
-// deploy) than Phase 2 needs. The actual FR-ATT-08 offline tolerance is
-// handled in application code (see src/lib/attendance/offline-queue.ts),
-// not here, because Background Sync — the API this file would otherwise
-// use — isn't supported in iOS Safari, a target platform for this app.
+// Service worker: keeps the app installable AND makes repeat opens fast by
+// caching static build assets. Only content-hashed, immutable files are
+// cached (Next's /_next/static/* and the icons), so a new deploy can never
+// serve stale code — new deploys produce new filenames. Pages, API calls,
+// Supabase requests and server actions are never touched (always network),
+// so payroll/attendance data is never served from a cache.
+const CACHE = "ag-hr-static-v1";
+
 self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
+      await self.clients.claim();
+    })(),
+  );
 });
 
-self.addEventListener("fetch", () => {
-  // No-op: pass every request straight through to the network. Present
-  // only so the browser recognizes this as a valid, controlling service
-  // worker for installability.
+function isCacheable(url) {
+  return (
+    url.origin === self.location.origin &&
+    (url.pathname.startsWith("/_next/static/") ||
+      url.pathname === "/icon-192.png" ||
+      url.pathname === "/icon-512.png")
+  );
+}
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (!isCacheable(url)) return; // everything else goes straight to the network
+
+  event.respondWith(
+    caches.open(CACHE).then(async (cache) => {
+      const hit = await cache.match(request);
+      if (hit) return hit;
+      const response = await fetch(request);
+      if (response.ok) cache.put(request, response.clone());
+      return response;
+    }),
+  );
 });

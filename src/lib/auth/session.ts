@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { MFA_REQUIRED_ROLES, mfaGateStatus } from "@/lib/auth/mfa";
@@ -20,22 +21,32 @@ export type Profile = Omit<
   status: RowStatus;
 };
 
-/** Null if there is no signed-in user, or no profile row exists yet. */
-export async function getCurrentProfile(): Promise<Profile | null> {
+/**
+ * Null if there is no signed-in user, or no profile row exists yet.
+ *
+ * Wrapped in React `cache()` so the layout and the page (and any nested
+ * component) that each call requireProfile() during ONE request share a
+ * single auth check + profile query instead of repeating them.
+ *
+ * Uses getClaims() rather than getUser(): with Supabase's asymmetric JWT
+ * signing keys it verifies the token locally (no network round trip); with
+ * legacy keys it transparently falls back to a server check, so it is never
+ * less safe than getUser(). RLS still enforces access in Postgres.
+ */
+export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  if (!userId) return null;
 
   const { data: profile } = await supabase
     .from("profiles")
     .select("*")
-    .eq("id", user.id)
+    .eq("id", userId)
     .single<Profile>();
 
   return profile;
-}
+});
 
 /**
  * The shared entry check for every gated route: not signed in -> /login;
@@ -74,8 +85,8 @@ export function requireRole(profile: Profile, allowed: Role[]) {
  * requireProfile() itself, which would just redirect straight back to
  * whichever of them is currently rendering.
  */
-export async function getMfaGateStatus() {
+export const getMfaGateStatus = cache(async () => {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   return mfaGateStatus(error ? null : data);
-}
+});

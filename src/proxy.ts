@@ -33,7 +33,7 @@ export async function proxy(request: NextRequest) {
 
   // Touch the session so expired tokens get refreshed before they hit a
   // Server Component (which cannot itself write refreshed cookies).
-  await supabase.auth.getUser();
+  await supabase.auth.getClaims();
 
   return response;
 }
