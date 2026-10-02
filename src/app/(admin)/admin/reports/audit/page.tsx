@@ -28,6 +28,9 @@ const KNOWN_ACTIONS = [
   // Phase 19 — see supabase/migrations/0021_pay_periods.sql.
   "pay_period_closed",
   "pay_period_reopened",
+  // Phase 20 — see supabase/migrations/0022_bonuses.sql.
+  "bonus_awarded",
+  "bonus_reversed",
 ] as const;
 
 const ACTION_LABEL: Record<string, string> = {
@@ -45,6 +48,8 @@ const ACTION_LABEL: Record<string, string> = {
   bulk_message_sent: "Bulk message sent",
   pay_period_closed: "Pay period closed",
   pay_period_reopened: "Pay period reopened",
+  bonus_awarded: "Bonus awarded",
+  bonus_reversed: "Bonus reversed",
 };
 
 function formatMetadata(metadata: unknown): string {

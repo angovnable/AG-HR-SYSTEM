@@ -2,22 +2,9 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
 import { InfoTooltip } from "@/components/ui/info-tooltip";
+import { BONUS_CATEGORY_LABEL, netPay, type BonusCategory } from "@/lib/payroll/bonuses";
 import { resolvePeriod } from "@/lib/payroll/period";
 import { DownloadPayslipButton } from "@/components/employee/download-payslip-button";
-
-function monthBounds(monthParam?: string) {
-  const now = new Date();
-  const [year, month] = (monthParam ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`)
-    .split("-")
-    .map(Number);
-  const start = new Date(Date.UTC(year, month - 1, 1));
-  const end = new Date(Date.UTC(year, month, 0));
-  return {
-    month: `${year}-${String(month).padStart(2, "0")}`,
-    start: start.toISOString().slice(0, 10),
-    end: end.toISOString().slice(0, 10),
-  };
-}
 
 /** SRS 4.1.2, Heuristic 10 — Help and documentation: the actual rule
  *  behind a deduction, not just its label and amount. */
@@ -54,7 +41,7 @@ export default async function PayslipPage({
   // payslip PDF contains — rather than today's live figures.
   const { data: entry } = await supabase
     .from("pay_period_entries")
-    .select("base_salary, total_deductions, lines")
+    .select("base_salary, total_deductions, total_bonuses, bonus_lines, lines")
     .eq("employee_id", profile.id)
     .eq("period", month)
     .maybeSingle();
@@ -96,6 +83,25 @@ export default async function PayslipPage({
     total = deductions.filter((d) => !d.is_reversed).reduce((sum, d) => sum + d.amount, 0);
     base = profile.base_salary ?? 0;
   }
+
+  // Bonuses: frozen lines for a closed month, live non-reversed rows otherwise.
+  type BonusRow = { id: string; category: string; reason: string; amount: number };
+  let bonusRows: BonusRow[];
+  let bonusTotal: number;
+  if (entry) {
+    bonusRows = ((entry.bonus_lines ?? []) as BonusRow[]).map((b) => ({ ...b, amount: Number(b.amount) }));
+    bonusTotal = Number(entry.total_bonuses);
+  } else {
+    const { data } = await supabase
+      .from("bonuses")
+      .select("id, category, reason, amount")
+      .eq("employee_id", profile.id)
+      .eq("pay_period", month)
+      .eq("is_reversed", false)
+      .order("created_at");
+    bonusRows = (data ?? []).map((b) => ({ ...b, amount: Number(b.amount) }));
+    bonusTotal = bonusRows.reduce((sum, b) => sum + b.amount, 0);
+  }
   const hasSalary = entry ? entry.base_salary != null : profile.base_salary != null;
 
   return (
@@ -115,7 +121,7 @@ export default async function PayslipPage({
               className="h-9 rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-primary"
             />
           </form>
-          <DownloadPayslipButton period={month} hasSalary={profile.base_salary != null} />
+          <DownloadPayslipButton period={month} hasSalary={hasSalary} />
         </div>
       </div>
 
@@ -130,14 +136,35 @@ export default async function PayslipPage({
             <span>KES {base.toLocaleString()}</span>
           </div>
           <div className="flex justify-between text-sm">
+            <span className="text-muted">Bonuses</span>
+            <span className="text-status-green">+KES {bonusTotal.toLocaleString()}</span>
+          </div>
+          <div className="flex justify-between text-sm">
             <span className="text-muted">Total deductions</span>
             <span className="text-status-red">-KES {total.toLocaleString()}</span>
           </div>
           <div className="flex justify-between border-t border-border pt-2 text-sm font-semibold">
             <span>Net pay</span>
-            <span>KES {(base - total).toLocaleString()}</span>
+            <span>KES {netPay(base, bonusTotal, total).toLocaleString()}</span>
           </div>
         </Card>
+      )}
+
+      {bonusRows.length > 0 && (
+        <div>
+          <p className="mb-2 text-sm font-medium">Bonuses</p>
+          <div className="space-y-2">
+            {bonusRows.map((b) => (
+              <Card key={b.id} className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{BONUS_CATEGORY_LABEL[b.category as BonusCategory] ?? b.category}</p>
+                  <p className="text-xs text-muted">{b.reason}</p>
+                </div>
+                <span className="shrink-0 text-sm font-medium text-status-green">+KES {b.amount.toLocaleString()}</span>
+              </Card>
+            ))}
+          </div>
+        </div>
       )}
 
       <div>

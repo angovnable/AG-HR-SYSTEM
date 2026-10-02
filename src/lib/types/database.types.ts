@@ -1207,9 +1207,62 @@ export type Database = {
           },
         ]
       }
+      bonuses: {
+        Row: {
+          amount: number
+          awarded_by: string
+          category: string
+          created_at: string
+          employee_id: string
+          id: string
+          is_reversed: boolean
+          organization_id: string
+          pay_period: string
+          reason: string
+          reversed_at: string | null
+          reversed_by: string | null
+          reversed_reason: string | null
+          updated_at: string
+        }
+        Insert: {
+          amount: number
+          awarded_by: string
+          category: string
+          created_at?: string
+          employee_id: string
+          id?: string
+          is_reversed?: boolean
+          organization_id: string
+          pay_period: string
+          reason: string
+          reversed_at?: string | null
+          reversed_by?: string | null
+          reversed_reason?: string | null
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          awarded_by?: string
+          category?: string
+          created_at?: string
+          employee_id?: string
+          id?: string
+          is_reversed?: boolean
+          organization_id?: string
+          pay_period?: string
+          reason?: string
+          reversed_at?: string | null
+          reversed_by?: string | null
+          reversed_reason?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       pay_period_entries: {
         Row: {
           base_salary: number | null
+          bonus_count: number
+          bonus_lines: Json
           created_at: string
           deduction_count: number
           employee_id: string
@@ -1219,10 +1272,13 @@ export type Database = {
           organization_id: string
           pay_period_id: string
           period: string
+          total_bonuses: number
           total_deductions: number
         }
         Insert: {
           base_salary?: number | null
+          bonus_count?: number
+          bonus_lines?: Json
           created_at?: string
           deduction_count?: number
           employee_id: string
@@ -1232,10 +1288,13 @@ export type Database = {
           organization_id: string
           pay_period_id: string
           period: string
+          total_bonuses?: number
           total_deductions?: number
         }
         Update: {
           base_salary?: number | null
+          bonus_count?: number
+          bonus_lines?: Json
           created_at?: string
           deduction_count?: number
           employee_id?: string
@@ -1245,6 +1304,7 @@ export type Database = {
           organization_id?: string
           pay_period_id?: string
           period?: string
+          total_bonuses?: number
           total_deductions?: number
         }
         Relationships: []
@@ -2002,6 +2062,8 @@ export type Database = {
         Returns: { conversation_id: string; profile_id: string; full_name: string }[]
       }
       can_read_message_attachment: { Args: { p_path: string }; Returns: boolean }
+      award_bonuses: { Args: { p_awards: Json; p_category: string; p_reason: string }; Returns: Json }
+      reverse_bonus: { Args: { p_bonus_id: string; p_reason: string }; Returns: undefined }
       close_pay_period: { Args: { p_period: string }; Returns: Json }
       reopen_pay_period: { Args: { p_period: string; p_reason: string }; Returns: Json }
       nairobi_today: { Args: Record<PropertyKey, never>; Returns: string }

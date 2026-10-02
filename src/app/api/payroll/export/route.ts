@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { netPay } from "@/lib/payroll/bonuses";
 import { isValidPeriod, periodBounds } from "@/lib/payroll/period";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 
@@ -33,16 +34,17 @@ export async function GET(request: Request) {
   if (payPeriod?.status === "closed") {
     const { data: entries } = await supabase
       .from("pay_period_entries")
-      .select("employee_id, base_salary, total_deductions, net_pay")
+      .select("employee_id, base_salary, total_deductions, total_bonuses, net_pay")
       .eq("period", month);
     const { data: people } = await supabase.from("profiles").select("id, full_name");
     const names = new Map((people ?? []).map((p) => [p.id, p.full_name]));
     rows = [
-      ["Employee", "Base Salary (KES)", "Total Deductions (KES)", "Net (KES)"],
+      ["Employee", "Base Salary (KES)", "Total Bonuses (KES)", "Total Deductions (KES)", "Net (KES)"],
       ...(entries ?? [])
         .map((e) => [
           names.get(e.employee_id) ?? "Unknown",
           e.base_salary == null ? "" : Number(e.base_salary).toFixed(2),
+          Number(e.total_bonuses).toFixed(2),
           Number(e.total_deductions).toFixed(2),
           e.net_pay == null ? "" : Number(e.net_pay).toFixed(2),
         ])
@@ -67,12 +69,23 @@ export async function GET(request: Request) {
       totalsByEmployee.set(d.employee_id, (totalsByEmployee.get(d.employee_id) ?? 0) + Number(d.amount));
     }
 
+    const { data: bonusRows } = await supabase
+      .from("bonuses")
+      .select("employee_id, amount, is_reversed")
+      .eq("pay_period", month);
+    const bonusesByEmployee = new Map<string, number>();
+    for (const b of bonusRows ?? []) {
+      if (b.is_reversed) continue;
+      bonusesByEmployee.set(b.employee_id, (bonusesByEmployee.get(b.employee_id) ?? 0) + Number(b.amount));
+    }
+
     rows = [
-      ["Employee", "Base Salary (KES)", "Total Deductions (KES)", "Net (KES)"],
+      ["Employee", "Base Salary (KES)", "Total Bonuses (KES)", "Total Deductions (KES)", "Net (KES)"],
       ...(employees ?? []).map((e) => {
         const base = e.base_salary ?? 0;
+        const bonuses = bonusesByEmployee.get(e.id) ?? 0;
         const deducted = totalsByEmployee.get(e.id) ?? 0;
-        return [e.full_name, base.toFixed(2), deducted.toFixed(2), (base - deducted).toFixed(2)];
+        return [e.full_name, base.toFixed(2), bonuses.toFixed(2), deducted.toFixed(2), netPay(base, bonuses, deducted).toFixed(2)];
       }),
     ];
   }

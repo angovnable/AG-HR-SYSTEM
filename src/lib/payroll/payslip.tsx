@@ -2,6 +2,7 @@ import "server-only";
 import { renderToBuffer } from "@react-pdf/renderer";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database.types";
+import { netPay } from "@/lib/payroll/bonuses";
 import { periodBounds } from "@/lib/payroll/period";
 import { PayslipDocument, type PayslipData } from "@/lib/payroll/payslip-template";
 
@@ -85,7 +86,7 @@ export async function generatePayslipPdf(
   // never drift from what was approved — no matter what happens to live data.
   const { data: entry } = await supabase
     .from("pay_period_entries")
-    .select("base_salary, total_deductions, net_pay, lines")
+    .select("base_salary, total_deductions, total_bonuses, bonus_lines, net_pay, lines")
     .eq("employee_id", employee.id)
     .eq("period", period)
     .maybeSingle();
@@ -95,6 +96,8 @@ export async function generatePayslipPdf(
   let rows: { work_date: string; deduction_type: string; amount: number; is_reversed: boolean }[];
   let baseSalary: number;
   let totalDeductions: number;
+  let bonuses: { category: string; reason: string; amount: number }[];
+  let totalBonuses: number;
   if (entry) {
     const lines = (entry.lines ?? []) as { work_date: string; type: string; amount: number }[];
     rows = lines.map((l) => ({
@@ -105,6 +108,12 @@ export async function generatePayslipPdf(
     }));
     baseSalary = Number(entry.base_salary ?? 0);
     totalDeductions = Number(entry.total_deductions);
+    bonuses = ((entry.bonus_lines ?? []) as { category: string; reason: string; amount: number }[]).map((b) => ({
+      category: b.category,
+      reason: b.reason,
+      amount: Number(b.amount),
+    }));
+    totalBonuses = Number(entry.total_bonuses);
   } else {
     const { data: deductions } = await supabase
       .from("deductions")
@@ -116,6 +125,15 @@ export async function generatePayslipPdf(
     rows = (deductions ?? []).map((d) => ({ ...d, amount: Number(d.amount) }));
     totalDeductions = rows.filter((d) => !d.is_reversed).reduce((sum, d) => sum + d.amount, 0);
     baseSalary = employee.base_salary ?? 0;
+    const { data: bonusRows } = await supabase
+      .from("bonuses")
+      .select("category, reason, amount")
+      .eq("employee_id", employee.id)
+      .eq("pay_period", period)
+      .eq("is_reversed", false)
+      .order("created_at");
+    bonuses = (bonusRows ?? []).map((b) => ({ ...b, amount: Number(b.amount) }));
+    totalBonuses = bonuses.reduce((sum, b) => sum + b.amount, 0);
   }
 
   const data: PayslipData = {
@@ -128,9 +146,11 @@ export async function generatePayslipPdf(
     },
     periodLabel: periodLabel(period),
     baseSalary,
+    bonuses,
+    totalBonuses,
     deductions: rows,
     totalDeductions,
-    netPay: baseSalary - totalDeductions,
+    netPay: netPay(baseSalary, totalBonuses, totalDeductions),
     generatedAt: new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 16).replace("T", " ") + " EAT",
   };
 

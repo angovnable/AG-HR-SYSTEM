@@ -5,7 +5,11 @@ import { requireProfile, requireRole } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
 import { BulkGeneratePayslipsButton } from "@/components/admin/bulk-generate-payslips-button";
 import { PayPeriodControls } from "@/components/admin/pay-period-controls";
-import { canClosePeriod, periodCloseAllowedAt, resolvePeriod } from "@/lib/payroll/period";
+import { AwardBonusForm } from "@/components/admin/award-bonus-form";
+import { ReverseBonusButton } from "@/components/admin/reverse-bonus-button";
+import { BONUS_CATEGORY_LABEL, netPay, type BonusCategory } from "@/lib/payroll/bonuses";
+import { canClosePeriod, currentPeriod, periodCloseAllowedAt, resolvePeriod } from "@/lib/payroll/period";
+import type { Recipient } from "@/lib/recipients/selection";
 
 function formatEat(date: Date): string {
   return new Intl.DateTimeFormat("en-GB", {
@@ -46,13 +50,15 @@ export default async function PayrollPage({
   // FR-PRD-04: a closed month reads from its snapshot; an open one is live.
   const totalsByEmployee = new Map<string, number>();
   const baseByEmployee = new Map<string, number | null>();
+  const bonusTotals = new Map<string, number>();
   if (isClosed) {
     const { data: entries } = await supabase
       .from("pay_period_entries")
-      .select("employee_id, base_salary, total_deductions")
+      .select("employee_id, base_salary, total_deductions, total_bonuses")
       .eq("period", month);
     for (const e of entries ?? []) {
       totalsByEmployee.set(e.employee_id, Number(e.total_deductions));
+      bonusTotals.set(e.employee_id, Number(e.total_bonuses));
       baseByEmployee.set(e.employee_id, e.base_salary);
     }
   } else {
@@ -66,6 +72,44 @@ export default async function PayrollPage({
       totalsByEmployee.set(d.employee_id, (totalsByEmployee.get(d.employee_id) ?? 0) + Number(d.amount));
     }
   }
+
+  // Bonus ledger for the month (reversed rows included, flagged). Open months
+  // sum it live; closed months already took their totals from the snapshot.
+  const { data: bonusRows } = await supabase
+    .from("bonuses")
+    .select("id, employee_id, amount, category, reason, is_reversed, reversed_reason, created_at")
+    .eq("pay_period", month)
+    .order("created_at", { ascending: false });
+  if (!isClosed) {
+    for (const b of bonusRows ?? []) {
+      if (b.is_reversed) continue;
+      bonusTotals.set(b.employee_id, (bonusTotals.get(b.employee_id) ?? 0) + Number(b.amount));
+    }
+  }
+  const nameById = new Map((employees ?? []).map((e) => [e.id, e.full_name]));
+
+  // Awards always land in the CURRENT Nairobi month, so only offer the form there.
+  const canAward = month === currentPeriod();
+  let recipients: Recipient[] = [];
+  let departments: { id: string; name: string }[] = [];
+  let workLocations: { id: string; name: string }[] = [];
+  if (canAward) {
+    const [{ data: people }, { data: depts }, { data: locs }] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("id, full_name, job_title, role, department_id, work_location_id")
+        .eq("role", "employee")
+        .eq("status", "active")
+        .order("full_name")
+        .returns<Recipient[]>(),
+      supabase.from("departments").select("id, name").eq("status", "active").order("name"),
+      supabase.from("work_locations").select("id, name").eq("status", "active").order("name"),
+    ]);
+    recipients = people ?? [];
+    departments = depts ?? [];
+    workLocations = locs ?? [];
+  }
+
   const salaryOf = (e: { id: string; base_salary: number | null }) =>
     isClosed ? (baseByEmployee.get(e.id) ?? null) : e.base_salary;
 
@@ -109,6 +153,12 @@ export default async function PayrollPage({
         </div>
       </div>
 
+      {canAward ? (
+        <AwardBonusForm recipients={recipients} departments={departments} workLocations={workLocations} />
+      ) : (
+        <p className="text-xs text-muted">Bonuses are awarded into the current month only — switch to it to award one.</p>
+      )}
+
       {/* Table — md and up */}
       <Card className="hidden overflow-hidden p-0 md:block">
         <div className="overflow-x-auto">
@@ -117,6 +167,7 @@ export default async function PayrollPage({
               <tr>
                 <th className="px-4 py-3 font-medium">Employee</th>
                 <th className="px-4 py-3 font-medium text-right">Base salary</th>
+                <th className="px-4 py-3 font-medium text-right">Bonuses</th>
                 <th className="px-4 py-3 font-medium text-right">Deductions</th>
                 <th className="px-4 py-3 font-medium text-right">Net</th>
                 <th className="px-4 py-3 font-medium" />
@@ -127,17 +178,21 @@ export default async function PayrollPage({
                 const deducted = totalsByEmployee.get(employee.id) ?? 0;
                 const salary = salaryOf(employee);
                 const base = salary ?? 0;
+                const bonuses = bonusTotals.get(employee.id) ?? 0;
                 return (
                   <tr key={employee.id} className="border-b border-border last:border-0">
                     <td className="px-4 py-3 font-medium">{employee.full_name}</td>
                     <td className="px-4 py-3 text-right">
                       {salary != null ? `KES ${base.toLocaleString()}` : "Not set"}
                     </td>
+                    <td className="px-4 py-3 text-right text-status-green">
+                      {bonuses > 0 ? `+KES ${bonuses.toLocaleString()}` : "—"}
+                    </td>
                     <td className="px-4 py-3 text-right text-status-red">
                       {deducted > 0 ? `-KES ${deducted.toLocaleString()}` : "—"}
                     </td>
                     <td className="px-4 py-3 text-right font-medium">
-                      {salary != null ? `KES ${(base - deducted).toLocaleString()}` : "—"}
+                      {salary != null ? `KES ${netPay(base, bonuses, deducted).toLocaleString()}` : "—"}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link
@@ -152,7 +207,7 @@ export default async function PayrollPage({
               })}
               {employees?.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-muted">
+                  <td colSpan={6} className="px-4 py-8 text-center text-muted">
                     No employees yet.
                   </td>
                 </tr>
@@ -168,6 +223,7 @@ export default async function PayrollPage({
           const deducted = totalsByEmployee.get(employee.id) ?? 0;
           const salary = salaryOf(employee);
                 const base = salary ?? 0;
+                const bonuses = bonusTotals.get(employee.id) ?? 0;
           return (
             <Card key={employee.id} className="space-y-3">
               <p className="font-medium">{employee.full_name}</p>
@@ -176,13 +232,17 @@ export default async function PayrollPage({
                 <dd className="text-right">
                   {salary != null ? `KES ${base.toLocaleString()}` : "Not set"}
                 </dd>
+                <dt className="text-xs text-muted">Bonuses</dt>
+                <dd className="text-right text-status-green">
+                  {bonuses > 0 ? `+KES ${bonuses.toLocaleString()}` : "—"}
+                </dd>
                 <dt className="text-xs text-muted">Deductions</dt>
                 <dd className="text-right text-status-red">
                   {deducted > 0 ? `-KES ${deducted.toLocaleString()}` : "—"}
                 </dd>
                 <dt className="text-xs text-muted">Net</dt>
                 <dd className="text-right font-medium">
-                  {salary != null ? `KES ${(base - deducted).toLocaleString()}` : "—"}
+                  {salary != null ? `KES ${netPay(base, bonuses, deducted).toLocaleString()}` : "—"}
                 </dd>
               </dl>
               <div className="border-t border-border pt-3 text-right">
@@ -198,6 +258,34 @@ export default async function PayrollPage({
         })}
         {employees?.length === 0 && (
           <Card className="py-8 text-center text-muted">No employees yet.</Card>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <h2 className="text-lg font-semibold">Bonuses — {month}</h2>
+        {(bonusRows ?? []).map((b) => (
+          <Card key={b.id} className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">
+                {nameById.get(b.employee_id) ?? "Former employee"} · {BONUS_CATEGORY_LABEL[b.category as BonusCategory] ?? b.category}
+              </p>
+              <p className="text-xs text-muted">{b.reason}</p>
+              {b.is_reversed && (
+                <p className="text-xs text-status-green">
+                  Reversed{b.reversed_reason ? ` — ${b.reversed_reason}` : ""}
+                </p>
+              )}
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1">
+              <span className={"text-sm font-medium " + (b.is_reversed ? "text-muted line-through" : "text-status-green")}>
+                +KES {Number(b.amount).toLocaleString()}
+              </span>
+              {!b.is_reversed && !isClosed && <ReverseBonusButton bonusId={b.id} />}
+            </div>
+          </Card>
+        ))}
+        {(bonusRows ?? []).length === 0 && (
+          <Card className="py-6 text-center text-sm text-muted">No bonuses in this period.</Card>
         )}
       </div>
     </div>

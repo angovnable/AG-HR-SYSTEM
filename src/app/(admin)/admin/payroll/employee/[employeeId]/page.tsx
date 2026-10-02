@@ -3,6 +3,9 @@ import { requireProfile, requireRole } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
 import { ReverseDeductionButton } from "@/components/admin/reverse-deduction-button";
 import { ManualDeductionForm } from "@/components/admin/manual-deduction-form";
+import { AwardBonusForm } from "@/components/admin/award-bonus-form";
+import { ReverseBonusButton } from "@/components/admin/reverse-bonus-button";
+import { BONUS_CATEGORY_LABEL, type BonusCategory } from "@/lib/payroll/bonuses";
 
 export default async function EmployeePayrollDetailPage({
   params,
@@ -34,6 +37,18 @@ export default async function EmployeePayrollDetailPage({
   if (end) query = query.lte("work_date", end);
 
   const { data: deductions } = await query;
+
+  // Bonuses for the same window (pay_period is YYYY-MM, so compare months).
+  let bonusQuery = supabase
+    .from("bonuses")
+    .select("id, amount, category, reason, pay_period, is_reversed, reversed_reason")
+    .eq("employee_id", employeeId)
+    .order("created_at", { ascending: false });
+  if (start) bonusQuery = bonusQuery.gte("pay_period", start.slice(0, 7));
+  if (end) bonusQuery = bonusQuery.lte("pay_period", end.slice(0, 7));
+  const { data: bonuses } = await bonusQuery;
+  const { data: closedRows } = await supabase.from("pay_periods").select("period").eq("status", "closed");
+  const closed = new Set((closedRows ?? []).map((r) => r.period));
 
   if (!employee) {
     return <p className="text-muted">Employee not found.</p>;
@@ -138,6 +153,35 @@ export default async function EmployeePayrollDetailPage({
         ))}
         {deductions?.length === 0 && (
           <Card className="py-8 text-center text-muted">No deductions in this period.</Card>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold">Bonuses</h2>
+          <AwardBonusForm fixedEmployee={{ id: employee.id, full_name: employee.full_name }} />
+        </div>
+        {(bonuses ?? []).map((b) => (
+          <Card key={b.id} className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">
+                {BONUS_CATEGORY_LABEL[b.category as BonusCategory] ?? b.category} · {b.pay_period}
+              </p>
+              <p className="text-xs text-muted">{b.reason}</p>
+              {b.is_reversed && (
+                <p className="text-xs text-status-green">Reversed{b.reversed_reason ? ` — ${b.reversed_reason}` : ""}</p>
+              )}
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1">
+              <span className={"text-sm font-medium " + (b.is_reversed ? "text-muted line-through" : "text-status-green")}>
+                +KES {Number(b.amount).toLocaleString()}
+              </span>
+              {!b.is_reversed && !closed.has(b.pay_period) && <ReverseBonusButton bonusId={b.id} />}
+            </div>
+          </Card>
+        ))}
+        {(bonuses ?? []).length === 0 && (
+          <Card className="py-6 text-center text-sm text-muted">No bonuses in this period.</Card>
         )}
       </div>
 

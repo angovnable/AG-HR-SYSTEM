@@ -122,6 +122,12 @@ export type PayslipDeductionLine = {
   is_reversed: boolean;
 };
 
+export type PayslipBonusLine = {
+  category: string;
+  reason: string;
+  amount: number;
+};
+
 export type PayslipData = {
   organizationName: string;
   employee: {
@@ -132,6 +138,8 @@ export type PayslipData = {
   };
   periodLabel: string; // e.g. "August 2026"
   baseSalary: number;
+  bonuses: PayslipBonusLine[];
+  totalBonuses: number;
   deductions: PayslipDeductionLine[];
   totalDeductions: number;
   netPay: number;
@@ -185,6 +193,14 @@ export function PayslipDocument({ data }: { data: PayslipData }) {
             <Text style={styles.label}>Base salary</Text>
             <Text style={styles.value}>{formatKes(data.baseSalary)}</Text>
           </View>
+          {data.bonuses.map((b, i) => (
+            <View style={styles.row} key={i}>
+              <Text style={[styles.label, { textTransform: "capitalize" }]}>
+                Bonus — {b.category}: {b.reason.length > 40 ? `${b.reason.slice(0, 39)}…` : b.reason}
+              </Text>
+              <Text style={styles.value}>+{formatKes(b.amount)}</Text>
+            </View>
+          ))}
         </View>
 
         <View style={styles.section}>
@@ -222,6 +238,12 @@ export function PayslipDocument({ data }: { data: PayslipData }) {
         </View>
 
         <View style={styles.totalsBox}>
+          {data.totalBonuses > 0 && (
+            <View style={styles.row}>
+              <Text style={styles.label}>Total bonuses</Text>
+              <Text style={styles.value}>+{formatKes(data.totalBonuses)}</Text>
+            </View>
+          )}
           <View style={styles.row}>
             <Text style={styles.label}>Total deductions</Text>
             <Text style={styles.value}>-{formatKes(data.totalDeductions)}</Text>
