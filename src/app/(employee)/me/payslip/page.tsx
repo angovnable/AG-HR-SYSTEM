@@ -3,7 +3,9 @@ import { requireProfile } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
 import { InfoTooltip } from "@/components/ui/info-tooltip";
 import { BONUS_CATEGORY_LABEL, netPay, type BonusCategory } from "@/lib/payroll/bonuses";
-import { resolvePeriod } from "@/lib/payroll/period";
+import { currentPeriod, resolvePeriod } from "@/lib/payroll/period";
+import { ThisMonthCard } from "@/components/employee/this-month-card";
+import { PayEventRefresh } from "@/components/notifications/pay-event-refresh";
 import { DownloadPayslipButton } from "@/components/employee/download-payslip-button";
 
 /** SRS 4.1.2, Heuristic 10 — Help and documentation: the actual rule
@@ -104,8 +106,14 @@ export default async function PayslipPage({
   }
   const hasSalary = entry ? entry.base_salary != null : profile.base_salary != null;
 
+  // Phase 21 (FR-NTF-04): for the current, still-open month show the live
+  // "This month" card. It is fed this page's own totals (same netPay()), so
+  // the two can never disagree.
+  const showLiveCard = !entry && hasSalary && month === currentPeriod();
+
   return (
     <div className="space-y-4">
+      <PayEventRefresh profileId={profile.id} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold">Payslip</h1>
@@ -129,6 +137,20 @@ export default async function PayslipPage({
         <Card className="text-sm text-muted">
           Your base salary hasn&apos;t been set yet — contact your administrator.
         </Card>
+      ) : showLiveCard ? (
+        <ThisMonthCard
+          showPayslipLink={false}
+          summary={{
+            period: month,
+            hasSalary: true,
+            base,
+            bonuses: bonusTotal,
+            deductions: total,
+            net: netPay(base, bonusTotal, total),
+            bonusCount: bonusRows.length,
+            deductionCount: deductions.filter((d) => !d.is_reversed).length,
+          }}
+        />
       ) : (
         <Card className="space-y-2">
           <div className="flex justify-between text-sm">

@@ -37,7 +37,9 @@
  *                      widened by 0012_document_management.sql to add
  *                      'document_expiring'/'contract_expiring', and by
  *                      0018_messaging_repair.sql to add 'new_message', and by
- *                      0021_pay_periods.sql to add 'pay_period_blocked'
+ *                      0021_pay_periods.sql to add 'pay_period_blocked', and by
+ *                      0023_pay_event_notifications.sql to add 'bonus_awarded',
+ *                      'bonus_reversed', 'deduction_reversed', 'pay_summary'
  *   PayPeriodStatus  - pay_periods.status             - 0021_pay_periods.sql
  *   EmploymentType   - profiles.employment_type      - 0011_org_structure.sql
  *   DocumentType     - employee_documents.document_type - 0012_document_management.sql
@@ -75,7 +77,11 @@ export type NotificationType =
   | "document_expiring"
   | "contract_expiring"
   | "new_message"
-  | "pay_period_blocked";
+  | "pay_period_blocked"
+  | "bonus_awarded"
+  | "bonus_reversed"
+  | "deduction_reversed"
+  | "pay_summary";
 
 export type PayPeriodStatus = "open" | "closed";
 

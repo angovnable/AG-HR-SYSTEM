@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { summarizeMonth } from "./month-summary";
+
+describe("summarizeMonth", () => {
+  it("net = base + bonuses − deductions, ignoring reversed rows", () => {
+    const s = summarizeMonth({
+      period: "2026-10",
+      baseSalary: 50000,
+      bonuses: [{ amount: 1500.5 }, { amount: 200, is_reversed: true }],
+      deductions: [{ amount: "300" }, { amount: 50, is_reversed: true }, { amount: 0 }],
+    });
+    expect(s.bonuses).toBe(1500.5);
+    expect(s.deductions).toBe(300);
+    expect(s.net).toBe(51200.5);
+    expect(s.bonusCount).toBe(1);
+    expect(s.deductionCount).toBe(2);
+  });
+
+  it("sums in cents so float drift cannot reach the card", () => {
+    const s = summarizeMonth({
+      period: "2026-10",
+      baseSalary: 0,
+      bonuses: [{ amount: 0.1 }, { amount: 0.2 }],
+      deductions: [],
+    });
+    expect(s.bonuses).toBe(0.3);
+    expect(s.net).toBe(0.3);
+  });
+
+  it("has no net when the base salary is not set", () => {
+    const s = summarizeMonth({ period: "2026-10", baseSalary: null, bonuses: [{ amount: 100 }], deductions: [] });
+    expect(s.hasSalary).toBe(false);
+    expect(s.net).toBeNull();
+    expect(s.bonuses).toBe(100);
+  });
+});

@@ -26,6 +26,10 @@ const TYPE_ICON: Record<NotificationType, string> = {
   contract_expiring: "📑",
   new_message: "💬",
   pay_period_blocked: "🔒",
+  bonus_awarded: "🎁",
+  bonus_reversed: "↩️",
+  deduction_reversed: "↩️",
+  pay_summary: "🧾",
 };
 
 /**
