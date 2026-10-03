@@ -30,6 +30,7 @@ const TYPE_ICON: Record<NotificationType, string> = {
   bonus_reversed: "↩️",
   deduction_reversed: "↩️",
   pay_summary: "🧾",
+  payslip_ready: "📄",
 };
 
 /**

@@ -39,7 +39,8 @@
  *                      0018_messaging_repair.sql to add 'new_message', and by
  *                      0021_pay_periods.sql to add 'pay_period_blocked', and by
  *                      0023_pay_event_notifications.sql to add 'bonus_awarded',
- *                      'bonus_reversed', 'deduction_reversed', 'pay_summary'
+ *                      'bonus_reversed', 'deduction_reversed', 'pay_summary',
+ *                      and by 0025_bulk_payslip_runs.sql to add 'payslip_ready'
  *   PayPeriodStatus  - pay_periods.status             - 0021_pay_periods.sql
  *   EmploymentType   - profiles.employment_type      - 0011_org_structure.sql
  *   DocumentType     - employee_documents.document_type - 0012_document_management.sql
@@ -81,7 +82,8 @@ export type NotificationType =
   | "bonus_awarded"
   | "bonus_reversed"
   | "deduction_reversed"
-  | "pay_summary";
+  | "pay_summary"
+  | "payslip_ready";
 
 export type PayPeriodStatus = "open" | "closed";
 

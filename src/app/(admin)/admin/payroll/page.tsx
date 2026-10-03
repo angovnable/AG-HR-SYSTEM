@@ -149,7 +149,7 @@ export default async function PayrollPage({
             <Download size={14} />
             Export CSV
           </a>
-          <BulkGeneratePayslipsButton period={month} />
+          <BulkGeneratePayslipsButton period={month} isClosed={isClosed} />
         </div>
       </div>
 

@@ -4,7 +4,14 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 import { isValidPeriod } from "@/lib/payroll/period";
-import { ensurePayslipDocument } from "@/lib/payroll/payslip";
+import { ensurePayslipDocument, renderPayslipPdf } from "@/lib/payroll/payslip";
+import { PAYSLIP_EMPLOYEE_COLUMNS, type EmployeeForPayslip } from "@/lib/payroll/payslip-data";
+import {
+  MAX_CHUNK_SIZE,
+  errorMessage,
+  type BatchMode,
+  type ChunkItemResult,
+} from "@/lib/payroll/payslip-batch";
 
 type ActionResult<T = undefined> = T extends undefined
   ? { ok: true } | { ok: false; error: string }
@@ -70,98 +77,207 @@ export async function getOrCreateMyPayslipUrl(period: string): Promise<ActionRes
 }
 
 /**
- * FR-PAY-03 (admin side) — bulk-generate payslips for every active
- * employee for `period`, as one admin-triggered action rather than N
- * per-employee button clicks. See payslip.ts's module comment for why
- * this is an in-process loop rather than a real background job: there is
- * no queue/worker in this stack, and every other "batch job" in the app
- * (run_day_close, check_expiring_documents) follows the same
- * "synchronous but named like a job" shape.
+ * Phase 24 (FR-BLK-01 .. FR-BLK-06) — chunked bulk payslip generation.
  *
- * Skips employees who already have a payslip for this period (idempotent
- * re-runs) unless `force` is set — e.g. after a deduction was corrected
- * and the admin wants that employee's payslip re-rendered. Restricted to
- * org_admin/hr_admin/super_admin, scoped to the caller's own organization
- * by the RLS policies the underlying inserts pass through — unlike
- * run_day_close()/check_expiring_documents(), this one is NOT
- * super-admin-only, since it only ever touches one organization's data.
+ * The browser drives the run (there is no queue or worker in this stack):
+ *   1. startPayslipBatch()    takes the per-period lock and returns the targets
+ *   2. processPayslipChunk()  called repeatedly with <= 10 employees each
+ *   3. finishPayslipBatch()   releases the lock and writes the audit entry
+ *
+ * Every step is admin-only and runs under the caller's RLS, so a run can only
+ * ever touch the caller's own organisation. The lock, heartbeat, counts and
+ * audit row live in SQL (0025) — the client cannot forge them.
  */
-export async function bulkGeneratePayslips(
-  period: string,
-  force = false,
-): Promise<ActionResult<{ generated: number; skipped: number; failed: number; errors: string[] }>> {
+
+const ADMIN_ROLES = ["org_admin", "hr_admin", "super_admin"] as const;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type BatchTarget = { id: string; name: string };
+
+export type StartedBatch = {
+  runId: string;
+  mode: BatchMode;
+  /** Employees to process, in name order. */
+  targets: BatchTarget[];
+  /** Active employees with no base salary — reported as skipped, never attempted. */
+  noSalary: BatchTarget[];
+};
+
+/**
+ * Takes the lock for (organisation, period) and lists who to process.
+ *
+ * mode "final" needs a CLOSED period and stores PDFs; mode "provisional" is
+ * for an OPEN period, renders each payslip to prove it can be produced, and
+ * stores and notifies nothing (an open month's payslip is never cached — see
+ * payslip.tsx). `onlyIds` re-runs a subset (the "Retry failed" button).
+ */
+export async function startPayslipBatch(input: {
+  period: string;
+  mode: BatchMode;
+  force?: boolean;
+  onlyIds?: string[];
+}): Promise<ActionResult<StartedBatch>> {
   const requester = await requireProfile();
-  requireRole(requester, ["org_admin", "hr_admin", "super_admin"]);
-  if (!isValidPeriod(period)) return { ok: false, error: "Invalid pay period." };
+  requireRole(requester, [...ADMIN_ROLES]);
+  if (!isValidPeriod(input.period)) return { ok: false, error: "Invalid pay period." };
+  if (input.mode !== "final" && input.mode !== "provisional") return { ok: false, error: "Invalid mode." };
+  if (input.onlyIds && !input.onlyIds.every((id) => UUID.test(id))) return { ok: false, error: "Invalid employee." };
 
   const supabase = await createClient();
-
-  // Phase 23: only a CLOSED month has a final payslip worth storing. An open
-  // month's payslip is provisional and never cached (that is what used to
-  // leave employees with stale files), so there is nothing to bulk-generate.
-  const { data: payPeriod } = await supabase.from("pay_periods").select("status").eq("period", period).maybeSingle();
-  if (payPeriod?.status !== "closed") {
-    return {
-      ok: false,
-      error: `Pay period ${period} isn't closed yet. Payslips for an open month are provisional and aren't stored — close the period first, then generate.`,
-    };
-  }
+  const { data: runId, error: startError } = await supabase.rpc("start_payslip_batch", {
+    p_period: input.period,
+    p_mode: input.mode,
+    p_force: Boolean(input.force),
+  });
+  if (startError || !runId) return { ok: false, error: startError?.message ?? "Could not start the run." };
 
   const { data: employees, error } = await supabase
     .from("profiles")
-    .select(
-      "id, organization_id, full_name, base_salary, job_title, department_id, employment_type",
-    )
+    .select("id, full_name, base_salary")
     .eq("role", "employee")
     .eq("status", "active")
     .order("full_name");
-  if (error) return { ok: false, error: error.message };
+  if (error) {
+    await supabase.rpc("finish_payslip_batch", { p_run: runId, p_status: "failed" });
+    return { ok: false, error: error.message };
+  }
 
-  let generated = 0;
-  let skipped = 0;
-  let failed = 0;
-  const errors: string[] = [];
+  const only = input.onlyIds ? new Set(input.onlyIds) : null;
+  const eligible = (employees ?? []).filter((e) => !only || only.has(e.id));
+  const targets = eligible.filter((e) => e.base_salary != null).map((e) => ({ id: e.id, name: e.full_name }));
+  const noSalary = eligible.filter((e) => e.base_salary == null).map((e) => ({ id: e.id, name: e.full_name }));
 
-  // Sequential, not Promise.all — react-pdf rendering is CPU-bound, and
-  // running dozens of renders concurrently in one request is more likely
-  // to hit a memory/time limit than to finish meaningfully faster.
-  for (const employee of employees ?? []) {
+  if (noSalary.length > 0) {
+    await supabase.rpc("touch_payslip_batch", { p_run: runId, p_generated: 0, p_skipped: noSalary.length, p_failed: 0 });
+  }
+
+  return { ok: true, data: { runId, mode: input.mode, targets, noSalary } };
+}
+
+/**
+ * Processes one chunk (at most MAX_CHUNK_SIZE employees, sequentially —
+ * react-pdf rendering is CPU-bound, so parallel renders only risk the
+ * memory/time limit). One employee failing never stops the chunk: it is
+ * recorded with its reason and the rest carry on.
+ *
+ * Final mode: ensurePayslipDocument() renders only when no current file
+ * exists (a file older than the closed snapshot counts as stale) or when
+ * `force` is set. Employees whose PDF was actually rendered are then
+ * notified, once per closing of the month (the SQL function dedupes).
+ */
+export async function processPayslipChunk(input: {
+  runId: string;
+  period: string;
+  employeeIds: string[];
+  force?: boolean;
+}): Promise<ActionResult<{ results: ChunkItemResult[]; notified: number }>> {
+  const requester = await requireProfile();
+  requireRole(requester, [...ADMIN_ROLES]);
+  if (!isValidPeriod(input.period)) return { ok: false, error: "Invalid pay period." };
+  if (!UUID.test(input.runId)) return { ok: false, error: "Invalid run." };
+  if (input.employeeIds.length === 0 || input.employeeIds.length > MAX_CHUNK_SIZE) {
+    return { ok: false, error: `A chunk must contain 1 to ${MAX_CHUNK_SIZE} employees.` };
+  }
+  if (!input.employeeIds.every((id) => UUID.test(id))) return { ok: false, error: "Invalid employee." };
+
+  const supabase = await createClient();
+
+  // The run's own row decides the mode — never trust the client for it.
+  const { data: run } = await supabase
+    .from("payslip_batch_runs")
+    .select("mode, period, status, force")
+    .eq("id", input.runId)
+    .maybeSingle();
+  if (!run || run.status !== "running" || run.period !== input.period) {
+    return { ok: false, error: "This payslip run is no longer in progress. Start a new run." };
+  }
+  const mode = run.mode as BatchMode;
+  const force = mode === "final" && run.force;
+
+  const { data: rows } = await supabase
+    .from("profiles")
+    .select(PAYSLIP_EMPLOYEE_COLUMNS)
+    .in("id", input.employeeIds)
+    .eq("role", "employee")
+    .eq("status", "active")
+    .returns<EmployeeForPayslip[]>();
+  const byId = new Map((rows ?? []).map((e) => [e.id, e]));
+
+  const results: ChunkItemResult[] = [];
+  for (const id of input.employeeIds) {
+    const employee = byId.get(id);
+    if (!employee) {
+      results.push({ employeeId: id, name: "Unknown employee", status: "failed", reason: "Employee not found or no longer active." });
+      continue;
+    }
+    const base = { employeeId: id, name: employee.full_name };
     if (employee.base_salary == null) {
-      skipped += 1;
+      results.push({ ...base, status: "skipped", reason: "No base salary set." });
       continue;
     }
     try {
-      const result = await ensurePayslipDocument(supabase, {
+      if (mode === "provisional") {
+        await renderPayslipPdf(supabase, employee, input.period);
+        results.push({ ...base, status: "checked" });
+        continue;
+      }
+      const ensured = await ensurePayslipDocument(supabase, {
         organizationId: requester.organization_id,
         employee,
-        period,
+        period: input.period,
         uploadedBy: requester.id,
         force,
       });
-      if (result.kind === "provisional") skipped += 1;
-      else if (result.created || force) generated += 1;
-      else skipped += 1;
+      if (ensured.kind === "provisional") {
+        results.push({ ...base, status: "skipped", reason: "No closed pay record for this period (joined after it closed?)." });
+      } else {
+        results.push({ ...base, status: ensured.rendered ? "generated" : "unchanged" });
+      }
     } catch (err) {
-      failed += 1;
-      errors.push(`${employee.full_name}: ${err instanceof Error ? err.message : "unknown error"}`);
+      results.push({ ...base, status: "failed", reason: errorMessage(err, "Failed to generate the payslip.") });
     }
   }
 
-  await supabase.from("audit_log").insert({
-    organization_id: requester.organization_id,
-    actor_id: requester.id,
-    action: "payslips_bulk_generated",
-    target_table: "employee_documents",
-    // target_id is NOT NULL and this action has no single row to point
-    // at (it touches every active employee's payslip for the period) —
-    // the organization itself is the closest thing to a target, same
-    // resolution FR-REP-04's audit viewer already handles for org-wide
-    // actions.
-    target_id: requester.organization_id,
-    metadata: { period, generated, skipped, failed },
-  });
+  let notified = 0;
+  const readyIds = results.filter((r) => r.status === "generated").map((r) => r.employeeId);
+  if (mode === "final" && readyIds.length > 0) {
+    const { data } = await supabase.rpc("notify_payslips_ready", {
+      p_run: input.runId,
+      p_period: input.period,
+      p_employee_ids: readyIds,
+    });
+    notified = data ?? 0;
+  }
 
+  const { error: touchError } = await supabase.rpc("touch_payslip_batch", {
+    p_run: input.runId,
+    p_generated: results.filter((r) => r.status === "generated" || r.status === "checked").length,
+    p_skipped: results.filter((r) => r.status === "unchanged" || r.status === "skipped").length,
+    p_failed: results.filter((r) => r.status === "failed").length,
+  });
+  if (touchError) return { ok: false, error: touchError.message };
+
+  return { ok: true, data: { results, notified } };
+}
+
+/** Releases the lock and writes the audit entry. Safe to call twice. */
+export async function finishPayslipBatch(
+  runId: string,
+  status: "completed" | "cancelled" | "failed",
+): Promise<ActionResult<{ generated: number; skipped: number; failed: number }>> {
+  const requester = await requireProfile();
+  requireRole(requester, [...ADMIN_ROLES]);
+  if (!UUID.test(runId)) return { ok: false, error: "Invalid run." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("finish_payslip_batch", { p_run: runId, p_status: status });
+  if (error) return { ok: false, error: error.message };
+
+  const counts = (data ?? {}) as { generated?: number; skipped?: number; failed?: number };
   revalidatePath("/admin/payroll");
   revalidatePath("/admin/documents");
-  return { ok: true, data: { generated, skipped, failed, errors } };
+  return {
+    ok: true,
+    data: { generated: counts.generated ?? 0, skipped: counts.skipped ?? 0, failed: counts.failed ?? 0 },
+  };
 }

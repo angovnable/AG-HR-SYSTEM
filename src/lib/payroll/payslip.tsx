@@ -112,7 +112,14 @@ export async function renderPayslipPdf(
 }
 
 export type EnsuredPayslip =
-  | { kind: "stored"; documentId: string; filePath: string; created: boolean }
+  | {
+      kind: "stored";
+      documentId: string;
+      filePath: string;
+      created: boolean;
+      /** True when a PDF was rendered and uploaded in this call (new, stale, or forced). */
+      rendered: boolean;
+    }
   /** The month is still open: nothing was rendered or stored. Stream it instead. */
   | { kind: "provisional" };
 
@@ -157,7 +164,7 @@ export async function ensurePayslipDocument(
       // A file made before the period was (re)closed is stale: the snapshot
       // is the source of truth, so re-render once instead of serving it.
       const stale = new Date(entry.created_at) > new Date(existing.uploaded_at);
-      if (!stale) return { kind: "stored", documentId: existing.id, filePath, created: false };
+      if (!stale) return { kind: "stored", documentId: existing.id, filePath, created: false, rendered: false };
       force = true;
     }
   }
@@ -184,7 +191,7 @@ export async function ensurePayslipDocument(
         .update({ uploaded_by: params.uploadedBy, uploaded_at: new Date().toISOString() })
         .eq("id", existing.id);
       if (error) throw new Error(error.message);
-      return { kind: "stored", documentId: existing.id, filePath, created: false };
+      return { kind: "stored", documentId: existing.id, filePath, created: false, rendered: true };
     }
   }
 
@@ -202,5 +209,5 @@ export async function ensurePayslipDocument(
     .single();
   if (error || !inserted) throw new Error(error?.message ?? "Failed to record the payslip document.");
 
-  return { kind: "stored", documentId: inserted.id, filePath, created: true };
+  return { kind: "stored", documentId: inserted.id, filePath, created: true, rendered: true };
 }

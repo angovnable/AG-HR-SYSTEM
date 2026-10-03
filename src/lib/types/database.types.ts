@@ -1309,6 +1309,54 @@ export type Database = {
         }
         Relationships: []
       }
+      payslip_batch_runs: {
+        Row: {
+          failed_count: number
+          finished_at: string | null
+          force: boolean
+          generated_count: number
+          heartbeat_at: string
+          id: string
+          mode: string
+          organization_id: string
+          period: string
+          skipped_count: number
+          started_at: string
+          started_by: string
+          status: string
+        }
+        Insert: {
+          failed_count?: number
+          finished_at?: string | null
+          force?: boolean
+          generated_count?: number
+          heartbeat_at?: string
+          id?: string
+          mode: string
+          organization_id: string
+          period: string
+          skipped_count?: number
+          started_at?: string
+          started_by: string
+          status?: string
+        }
+        Update: {
+          failed_count?: number
+          finished_at?: string | null
+          force?: boolean
+          generated_count?: number
+          heartbeat_at?: string
+          id?: string
+          mode?: string
+          organization_id?: string
+          period?: string
+          skipped_count?: number
+          started_at?: string
+          started_by?: string
+          status?: string
+        }
+        Relationships: []
+      }
       pay_periods: {
         Row: {
           closed_at: string | null
@@ -2074,6 +2122,10 @@ export type Database = {
       award_bonuses: { Args: { p_awards: Json; p_category: string; p_reason: string }; Returns: Json }
       reverse_bonus: { Args: { p_bonus_id: string; p_reason: string }; Returns: undefined }
       close_pay_period: { Args: { p_period: string }; Returns: Json }
+      start_payslip_batch: { Args: { p_period: string; p_mode: string; p_force?: boolean }; Returns: string }
+      touch_payslip_batch: { Args: { p_run: string; p_generated: number; p_skipped: number; p_failed: number }; Returns: undefined }
+      finish_payslip_batch: { Args: { p_run: string; p_status: string }; Returns: Json }
+      notify_payslips_ready: { Args: { p_run: string; p_period: string; p_employee_ids: string[] }; Returns: number }
       reopen_pay_period: { Args: { p_period: string; p_reason: string }; Returns: Json }
       update_organization_branding: { Args: { p_brand_color: string | null; p_address_line: string | null }; Returns: undefined }
       set_organization_logo: { Args: { p_logo_path: string | null }; Returns: undefined }
