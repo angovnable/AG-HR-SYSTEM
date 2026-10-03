@@ -3,26 +3,19 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
+import { isValidPeriod } from "@/lib/payroll/period";
 import { ensurePayslipDocument } from "@/lib/payroll/payslip";
 
 type ActionResult<T = undefined> = T extends undefined
   ? { ok: true } | { ok: false; error: string }
   : { ok: true; data: T } | { ok: false; error: string };
 
-const PERIOD_PATTERN = /^\d{4}-\d{2}$/;
-
-async function getOrganizationName(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  organizationId: string,
-): Promise<string> {
-  const { data } = await supabase.from("organizations").select("name").eq("id", organizationId).single();
-  return data?.name ?? "Payslip";
-}
-
 /**
  * FR-PAY-03 (employee side) — get a short-lived download link for the
- * caller's own payslip for `period` ("YYYY-MM"), generating and storing
- * it first if this is the first time it's been requested. Mirrors
+ * caller's own payslip for `period` ("YYYY-MM"). A CLOSED month's PDF is
+ * generated and stored on first request and returned as a signed URL; an
+ * OPEN month is provisional, is never stored, and returns the streaming
+ * /api/payslip URL instead (Phase 23). Mirrors
  * getEmployeeDocumentUrl in lib/documents/actions.ts (Phase 9) — same
  * "resolve to a signed URL, never a public one" pattern — plus the
  * generate-on-first-request step this phase adds.
@@ -35,7 +28,7 @@ async function getOrganizationName(
  */
 export async function getOrCreateMyPayslipUrl(period: string): Promise<ActionResult<{ url: string }>> {
   const profile = await requireProfile();
-  if (!PERIOD_PATTERN.test(period)) return { ok: false, error: "Invalid pay period." };
+  if (!isValidPeriod(period)) return { ok: false, error: "Invalid pay period." };
 
   const supabase = await createClient();
   const { data: employee } = await supabase
@@ -50,20 +43,23 @@ export async function getOrCreateMyPayslipUrl(period: string): Promise<ActionRes
     return { ok: false, error: "Your base salary hasn't been set yet — contact your administrator." };
   }
 
-  const organizationName = await getOrganizationName(supabase, employee.organization_id);
-
   try {
-    const { filePath } = await ensurePayslipDocument(supabase, {
+    const ensured = await ensurePayslipDocument(supabase, {
       organizationId: employee.organization_id,
-      organizationName,
       employee,
       period,
       uploadedBy: profile.id,
     });
 
+    // Open month: the payslip is provisional and is never stored (Phase 23),
+    // so hand back the streaming route, which renders it fresh every time.
+    if (ensured.kind === "provisional") {
+      return { ok: true, data: { url: `/api/payslip?month=${period}` } };
+    }
+
     const { data, error } = await supabase.storage
       .from("employee-documents")
-      .createSignedUrl(filePath, 60 * 5);
+      .createSignedUrl(ensured.filePath, 60 * 5);
     if (error || !data) return { ok: false, error: error?.message ?? "Could not create the download link." };
 
     revalidatePath("/me/documents");
@@ -96,10 +92,20 @@ export async function bulkGeneratePayslips(
 ): Promise<ActionResult<{ generated: number; skipped: number; failed: number; errors: string[] }>> {
   const requester = await requireProfile();
   requireRole(requester, ["org_admin", "hr_admin", "super_admin"]);
-  if (!PERIOD_PATTERN.test(period)) return { ok: false, error: "Invalid pay period." };
+  if (!isValidPeriod(period)) return { ok: false, error: "Invalid pay period." };
 
   const supabase = await createClient();
-  const organizationName = await getOrganizationName(supabase, requester.organization_id);
+
+  // Phase 23: only a CLOSED month has a final payslip worth storing. An open
+  // month's payslip is provisional and never cached (that is what used to
+  // leave employees with stale files), so there is nothing to bulk-generate.
+  const { data: payPeriod } = await supabase.from("pay_periods").select("status").eq("period", period).maybeSingle();
+  if (payPeriod?.status !== "closed") {
+    return {
+      ok: false,
+      error: `Pay period ${period} isn't closed yet. Payslips for an open month are provisional and aren't stored — close the period first, then generate.`,
+    };
+  }
 
   const { data: employees, error } = await supabase
     .from("profiles")
@@ -127,13 +133,13 @@ export async function bulkGeneratePayslips(
     try {
       const result = await ensurePayslipDocument(supabase, {
         organizationId: requester.organization_id,
-        organizationName,
         employee,
         period,
         uploadedBy: requester.id,
         force,
       });
-      if (result.created || force) generated += 1;
+      if (result.kind === "provisional") skipped += 1;
+      else if (result.created || force) generated += 1;
       else skipped += 1;
     } catch (err) {
       failed += 1;
