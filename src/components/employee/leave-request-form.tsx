@@ -3,17 +3,27 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { submitLeaveRequest } from "@/lib/leave/actions";
-import { countWorkingDaysInRange } from "@/lib/leave/working-days";
+import { firstShortfall, formatDays, workingDaysByYear } from "@/lib/leave/balance";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 
+/** Remaining days for one leave type in one calendar year (null = no limit). */
+export type FormBalance = { leaveTypeId: string; year: number; remaining: number | null };
+
+/**
+ * Phase 25: the form shows what the request will use and blocks an over-limit
+ * submission early, for usability only. The database trigger on leave_requests
+ * is the real guard and applies even if this form is bypassed.
+ */
 export function LeaveRequestForm({
   leaveTypes,
   workingDaysOfWeek,
+  balances,
 }: {
   leaveTypes: { id: string; name: string }[];
   workingDaysOfWeek: number[];
+  balances: FormBalance[];
 }) {
   const router = useRouter();
   const [leaveTypeId, setLeaveTypeId] = useState(leaveTypes[0]?.id ?? "");
@@ -23,10 +33,16 @@ export function LeaveRequestForm({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const previewDays =
-    startDate && endDate && endDate >= startDate
-      ? countWorkingDaysInRange(startDate, endDate, workingDaysOfWeek)
-      : null;
+  // Working days per calendar year: a request spanning year-end is split
+  // across both years, exactly as the database counts it.
+  const needByYear = workingDaysByYear(startDate, endDate, workingDaysOfWeek);
+  const previewDays = needByYear.size > 0 ? [...needByYear.values()].reduce((a, b) => a + b, 0) : null;
+  const remainingByYear = new Map<number, number | null>(
+    balances.filter((b) => b.leaveTypeId === leaveTypeId).map((b) => [b.year, b.remaining]),
+  );
+  const shortfall = firstShortfall(needByYear, remainingByYear);
+  const singleYearRemaining =
+    needByYear.size === 1 ? remainingByYear.get([...needByYear.keys()][0]) : undefined;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -94,7 +110,20 @@ export function LeaveRequestForm({
         </div>
         {previewDays !== null && (
           <p className="text-xs text-muted">
-            {previewDays} working day{previewDays === 1 ? "" : "s"} in this range.
+            {formatDays(previewDays)} working day{previewDays === 1 ? "" : "s"} in this range
+            {needByYear.size > 1 &&
+              ` (${[...needByYear.entries()].map(([y, d]) => `${formatDays(d)} in ${y}`).join(", ")})`}
+            .
+            {!shortfall && typeof singleYearRemaining === "number" && (
+              <> You&apos;d have {formatDays(singleYearRemaining - (previewDays ?? 0))} left after this.</>
+            )}
+          </p>
+        )}
+        {shortfall && (
+          <p className="rounded-lg bg-status-red-bg px-3 py-2 text-sm text-status-red" role="alert">
+            Not enough leave for {shortfall.year}: this needs {formatDays(shortfall.needed)} day
+            {shortfall.needed === 1 ? "" : "s"} but only {formatDays(shortfall.remaining)} remain (pending requests
+            count). Ask your administrator if you need more.
           </p>
         )}
         <div>
@@ -108,7 +137,7 @@ export function LeaveRequestForm({
             className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-primary"
           />
         </div>
-        <Button type="submit" className="w-full" loading={loading} disabled={!leaveTypeId}>
+        <Button type="submit" className="w-full" loading={loading} disabled={!leaveTypeId || shortfall !== null}>
           Submit request
         </Button>
       </form>

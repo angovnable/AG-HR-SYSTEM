@@ -27,7 +27,7 @@ export default async function SettingsPage() {
 
   const { data: leaveTypes } = await supabase
     .from("leave_types")
-    .select("id, name, annual_entitlement_days")
+    .select("id, name, annual_entitlement_days, is_unlimited")
     .eq("status", "active")
     .order("name");
 

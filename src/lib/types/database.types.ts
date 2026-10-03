@@ -966,11 +966,84 @@ export type Database = {
           },
         ]
       }
+      leave_allowances: {
+        Row: {
+          days: number
+          employee_id: string
+          id: string
+          leave_type_id: string
+          note: string | null
+          organization_id: string
+          set_at: string
+          set_by: string | null
+          year: number
+        }
+        Insert: {
+          days: number
+          employee_id: string
+          id?: string
+          leave_type_id: string
+          note?: string | null
+          organization_id: string
+          set_at?: string
+          set_by?: string | null
+          year: number
+        }
+        Update: {
+          days?: number
+          employee_id?: string
+          id?: string
+          leave_type_id?: string
+          note?: string | null
+          organization_id?: string
+          set_at?: string
+          set_by?: string | null
+          year?: number
+        }
+        Relationships: []
+      }
+      leave_adjustments: {
+        Row: {
+          created_at: string
+          created_by: string
+          days: number
+          employee_id: string
+          id: string
+          leave_type_id: string
+          organization_id: string
+          reason: string
+          year: number
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          days: number
+          employee_id: string
+          id?: string
+          leave_type_id: string
+          organization_id: string
+          reason: string
+          year: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          days?: number
+          employee_id?: string
+          id?: string
+          leave_type_id?: string
+          organization_id?: string
+          reason?: string
+          year?: number
+        }
+        Relationships: []
+      }
       leave_types: {
         Row: {
           annual_entitlement_days: number
           created_at: string
           id: string
+          is_unlimited: boolean
           name: string
           organization_id: string
           status: string
@@ -980,6 +1053,7 @@ export type Database = {
           annual_entitlement_days?: number
           created_at?: string
           id?: string
+          is_unlimited?: boolean
           name: string
           organization_id: string
           status?: string
@@ -989,6 +1063,7 @@ export type Database = {
           annual_entitlement_days?: number
           created_at?: string
           id?: string
+          is_unlimited?: boolean
           name?: string
           organization_id?: string
           status?: string
@@ -2122,6 +2197,38 @@ export type Database = {
       award_bonuses: { Args: { p_awards: Json; p_category: string; p_reason: string }; Returns: Json }
       reverse_bonus: { Args: { p_bonus_id: string; p_reason: string }; Returns: undefined }
       close_pay_period: { Args: { p_period: string }; Returns: Json }
+      leave_balances: {
+        Args: { p_year: number; p_employee?: string; p_exclude_request?: string }
+        Returns: {
+          employee_id: string
+          organization_id: string
+          department_id: string | null
+          leave_type_id: string
+          leave_type_name: string
+          type_active: boolean
+          is_unlimited: boolean
+          year: number
+          entitlement: number
+          override_days: number | null
+          allowance: number
+          adjustments: number
+          approved: number
+          pending: number
+          remaining: number | null
+        }[]
+      }
+      set_leave_allowance: {
+        Args: { p_employee: string; p_leave_type: string; p_year: number; p_days: number; p_note: string }
+        Returns: string
+      }
+      clear_leave_allowance: {
+        Args: { p_employee: string; p_leave_type: string; p_year: number }
+        Returns: undefined
+      }
+      add_leave_adjustment: {
+        Args: { p_employee: string; p_leave_type: string; p_year: number; p_days: number; p_reason: string }
+        Returns: string
+      }
       start_payslip_batch: { Args: { p_period: string; p_mode: string; p_force?: boolean }; Returns: string }
       touch_payslip_batch: { Args: { p_run: string; p_generated: number; p_skipped: number; p_failed: number }; Returns: undefined }
       finish_payslip_batch: { Args: { p_run: string; p_status: string }; Returns: Json }

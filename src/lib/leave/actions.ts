@@ -245,6 +245,8 @@ async function applyRetroactiveLeaveExemption(params: {
 export async function createLeaveType(input: {
   name: string;
   annualEntitlementDays: number;
+  /** Phase 25: "no limit" (e.g. unpaid leave) — never blocked by the balance guard. */
+  isUnlimited?: boolean;
 }): Promise<ActionResult> {
   const requester = await requireProfile();
   requireRole(requester, ["org_admin", "hr_admin", "super_admin"]);
@@ -255,7 +257,8 @@ export async function createLeaveType(input: {
   const { error } = await supabase.from("leave_types").insert({
     organization_id: requester.organization_id,
     name: input.name,
-    annual_entitlement_days: input.annualEntitlementDays,
+    annual_entitlement_days: input.isUnlimited ? 0 : input.annualEntitlementDays,
+    is_unlimited: Boolean(input.isUnlimited),
   });
 
   if (error) return { ok: false, error: error.message };

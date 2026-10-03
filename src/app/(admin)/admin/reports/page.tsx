@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download, ScrollText, Target } from "lucide-react";
+import { CalendarDays, Download, ScrollText, Target } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
@@ -146,6 +146,13 @@ export default async function ReportsPage({
         >
           <Target size={14} />
           Performance
+        </Link>
+        <Link
+          href="/admin/reports/leave-balances"
+          className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium"
+        >
+          <CalendarDays size={14} />
+          Leave balances
         </Link>
       </div>
 
