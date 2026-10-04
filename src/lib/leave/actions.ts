@@ -241,27 +241,56 @@ async function applyRetroactiveLeaveExemption(params: {
   return { blockedDates };
 }
 
-/** Admin adds/edits a leave type and its annual entitlement. */
-export async function createLeaveType(input: {
-  name: string;
-  annualEntitlementDays: number;
-  /** Phase 25: "no limit" (e.g. unpaid leave) — never blocked by the balance guard. */
-  isUnlimited?: boolean;
-}): Promise<ActionResult> {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Phase 27 (FR-LTY-02/03) — the admin sets how many days each of the three
+ * fixed leave types (Annual, Sick, Emergency) gives per year. This is the ONLY
+ * leave-type edit left: types cannot be added, renamed, switched off or made
+ * unlimited (the leave_types_guard trigger in 0027 enforces that even for a
+ * direct API call). Per-worker overrides and adjustments are unchanged.
+ */
+export async function setLeaveTypeDays(input: { leaveTypeId: string; days: number }): Promise<ActionResult> {
   const requester = await requireProfile();
   requireRole(requester, ["org_admin", "hr_admin", "super_admin"]);
 
-  if (!input.name.trim()) return { ok: false, error: "Name is required." };
+  if (!UUID.test(input.leaveTypeId)) return { ok: false, error: "Invalid leave type." };
+  if (!Number.isFinite(input.days) || input.days < 0 || input.days > 366) {
+    return { ok: false, error: "Days per year must be between 0 and 366." };
+  }
+  if (Math.round(input.days * 2) !== input.days * 2) {
+    return { ok: false, error: "Use whole or half days (for example 14 or 14.5)." };
+  }
 
   const supabase = await createClient();
-  const { error } = await supabase.from("leave_types").insert({
+  const { data: current, error: fetchError } = await supabase
+    .from("leave_types")
+    .select("id, name, annual_entitlement_days, organization_id")
+    .eq("id", input.leaveTypeId)
+    .eq("organization_id", requester.organization_id)
+    .maybeSingle();
+  if (fetchError) return { ok: false, error: fetchError.message };
+  if (!current) return { ok: false, error: "Leave type not found." };
+  if (Number(current.annual_entitlement_days) === input.days) return { ok: true };
+
+  const { error } = await supabase
+    .from("leave_types")
+    .update({ annual_entitlement_days: input.days })
+    .eq("id", current.id)
+    .eq("organization_id", requester.organization_id);
+  if (error) return { ok: false, error: error.message };
+
+  await supabase.from("audit_log").insert({
     organization_id: requester.organization_id,
-    name: input.name,
-    annual_entitlement_days: input.isUnlimited ? 0 : input.annualEntitlementDays,
-    is_unlimited: Boolean(input.isUnlimited),
+    actor_id: requester.id,
+    action: "leave_type_days_changed",
+    target_table: "leave_types",
+    target_id: current.id,
+    metadata: { name: current.name, previous_days: Number(current.annual_entitlement_days), days: input.days },
   });
 
-  if (error) return { ok: false, error: error.message };
   revalidatePath("/admin/settings");
+  revalidatePath("/admin/reports/leave-balances");
+  revalidatePath("/me/leave");
   return { ok: true };
 }

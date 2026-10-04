@@ -6,6 +6,7 @@ import { bulkReviewLeaveRequests } from "@/lib/leave/actions";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { LeaveReviewActions } from "@/components/admin/leave-review-actions";
+import { formatDays, type ApprovalPreviewLine } from "@/lib/leave/balance";
 
 export type PendingLeaveRequest = {
   id: string;
@@ -15,6 +16,8 @@ export type PendingLeaveRequest = {
   endDate: string;
   daysRequested: number;
   reason: string;
+  /** Phase 27: the employee's balance for this type before / after approving (empty for an unlimited type). */
+  balancePreview: ApprovalPreviewLine[];
 };
 
 /**
@@ -125,6 +128,19 @@ export function LeaveBulkReview({ pending }: { pending: PendingLeaveRequest[] })
                 {r.startDate} to {r.endDate} ({r.daysRequested} working days)
               </p>
               <p className="text-xs text-muted">{r.reason}</p>
+              {r.balancePreview.length > 0 && (
+                <p className="mt-1 text-xs font-medium" data-testid="balance-preview">
+                  {r.leaveTypeName} balance:{" "}
+                  {r.balancePreview.map((line, i) => (
+                    <span key={line.year}>
+                      {i > 0 && "; "}
+                      {r.balancePreview.length > 1 && `${line.year}: `}
+                      {formatDays(line.before)} → {formatDays(line.after)} days after approving
+                    </span>
+                  ))}
+                  <span className="font-normal text-muted"> (rejecting keeps it at {r.balancePreview.map((l) => formatDays(l.before)).join(" / ")})</span>
+                </p>
+              )}
             </div>
           </div>
           <LeaveReviewActions requestId={r.id} disabled={isPending && selected.has(r.id)} />

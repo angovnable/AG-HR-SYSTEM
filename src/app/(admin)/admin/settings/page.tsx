@@ -10,6 +10,7 @@ import { HolidaysManager } from "@/components/admin/holidays-manager";
 import { MfaSecurityCard } from "@/components/admin/mfa-security-card";
 import { BrandingForm } from "@/components/admin/branding-form";
 import { getOrganizationBranding } from "@/lib/branding/queries";
+import { compareLeaveTypes } from "@/lib/leave/balance";
 import { Card } from "@/components/ui/card";
 
 export default async function SettingsPage() {
@@ -25,11 +26,15 @@ export default async function SettingsPage() {
 
   const branding = await getOrganizationBranding(supabase, profile.organization_id);
 
-  const { data: leaveTypes } = await supabase
+  // Phase 27: exactly Annual, Sick and Emergency (archived legacy types are inactive).
+  const { data: leaveTypeRows } = await supabase
     .from("leave_types")
-    .select("id, name, annual_entitlement_days, is_unlimited")
-    .eq("status", "active")
-    .order("name");
+    .select("id, name, type_key, annual_entitlement_days")
+    .eq("organization_id", profile.organization_id)
+    .eq("status", "active");
+  const leaveTypes = [...(leaveTypeRows ?? [])]
+    .sort((a, b) => compareLeaveTypes({ typeKey: a.type_key, name: a.name }, { typeKey: b.type_key, name: b.name }))
+    .map((t) => ({ id: t.id, name: t.name, annual_entitlement_days: Number(t.annual_entitlement_days) }));
 
   const { data: holidays } = await supabase
     .from("public_holidays")
@@ -79,7 +84,7 @@ export default async function SettingsPage() {
       {/* FR-SEC-02/03 (Phase 15) — the "account settings page to re-enroll/disable" */}
       <MfaSecurityCard />
 
-      <LeaveTypesManager leaveTypes={leaveTypes ?? []} />
+      <LeaveTypesManager leaveTypes={leaveTypes} />
 
       <HolidaysManager holidays={holidays ?? []} />
 

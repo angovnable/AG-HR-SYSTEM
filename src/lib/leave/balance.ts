@@ -110,6 +110,64 @@ export function firstShortfall(
   return null;
 }
 
+/**
+ * Phase 27 (FR-LTY-01) — the three fixed leave types, in the order every screen
+ * lists them. `leave_types.type_key` is the stable identifier (0027); features
+ * that need one type (Phase 29 charges closures to Annual) match on it, never
+ * on the display name.
+ */
+export const LEAVE_TYPE_KEYS = ["annual", "sick", "emergency"] as const;
+export type LeaveTypeKey = (typeof LEAVE_TYPE_KEYS)[number];
+
+/** Position of a type in the fixed order; anything unknown (archived legacy) sorts last. */
+export function leaveTypeOrder(typeKey: string | null | undefined): number {
+  const index = LEAVE_TYPE_KEYS.indexOf(typeKey as LeaveTypeKey);
+  return index === -1 ? LEAVE_TYPE_KEYS.length : index;
+}
+
+/** Sort comparator: Annual, Sick, Emergency, then anything else by name. */
+export function compareLeaveTypes(
+  a: { typeKey: string | null; name: string },
+  b: { typeKey: string | null; name: string },
+): number {
+  return leaveTypeOrder(a.typeKey) - leaveTypeOrder(b.typeKey) || a.name.localeCompare(b.name);
+}
+
+export type ApprovalPreviewLine = {
+  year: number;
+  /** Working days of the request that fall in `year`. */
+  needed: number;
+  /** Balance if this request were not holding any days (what is available to it). */
+  before: number;
+  /** Balance once it is approved. Rejecting the request leaves the balance at `before`. */
+  after: number;
+};
+
+/**
+ * Phase 27 (request 6) — what the admin sees next to a PENDING request:
+ * "Annual: 21 → 18 after approving".
+ *
+ * A pending request already holds its days (remaining = allowance + adjustments
+ * - approved - pending), so approving it does not change `remaining` — it is
+ * `after`. What it would be without the request is `before = remaining +
+ * needed`, and that is also what rejecting returns to the employee.
+ *
+ * Years with no known balance, and unlimited types (null), are left out.
+ */
+export function approvalPreview(
+  needByYear: Map<number, number>,
+  remainingByYear: Map<number, number | null>,
+): ApprovalPreviewLine[] {
+  const lines: ApprovalPreviewLine[] = [];
+  for (const [year, needed] of [...needByYear.entries()].sort(([a], [b]) => a - b)) {
+    if (needed === 0) continue;
+    const remaining = remainingByYear.get(year);
+    if (remaining === undefined || remaining === null) continue;
+    lines.push({ year, needed, before: Math.round((remaining + needed) * 10) / 10, after: remaining });
+  }
+  return lines;
+}
+
 export type BalanceRow = {
   employeeId: string;
   employeeName: string;

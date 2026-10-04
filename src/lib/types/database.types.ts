@@ -1047,6 +1047,7 @@ export type Database = {
           name: string
           organization_id: string
           status: string
+          type_key: string | null
           updated_at: string
         }
         Insert: {
@@ -1057,6 +1058,7 @@ export type Database = {
           name: string
           organization_id: string
           status?: string
+          type_key?: string | null
           updated_at?: string
         }
         Update: {
@@ -1067,6 +1069,7 @@ export type Database = {
           name?: string
           organization_id?: string
           status?: string
+          type_key?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -2215,6 +2218,7 @@ export type Database = {
           approved: number
           pending: number
           remaining: number | null
+          leave_type_key: string | null
         }[]
       }
       set_leave_allowance: {

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database.types";
 import { loadLeaveBalances } from "@/lib/leave/balances";
-import type { BalanceRow } from "@/lib/leave/balance";
+import { compareLeaveTypes, type BalanceRow } from "@/lib/leave/balance";
 
 /**
  * Phase 25 (FR-LBL-07) — the organisation-wide leave-balances rows, shared by
@@ -24,8 +24,11 @@ export async function loadLeaveBalanceRows(
   const names = new Map((people ?? []).map((p) => [p.id, p.full_name]));
   const departmentNames = new Map((departments ?? []).map((d) => [d.id, d.name]));
 
+  // Annual, Sick, Emergency order within each employee (Array.sort is stable,
+  // so the by-name sort below keeps this order for one employee's rows).
   const rows = balances
     .filter((b) => b.typeActive)
+    .sort((a, b) => compareLeaveTypes({ typeKey: a.leaveTypeKey, name: a.leaveTypeName }, { typeKey: b.leaveTypeKey, name: b.leaveTypeName }))
     .filter((b) => {
       if (!department) return true;
       if (department === "none") return b.departmentId === null;
@@ -47,7 +50,7 @@ export async function loadLeaveBalanceRows(
         remaining: b.remaining,
       }),
     )
-    .sort((a, b) => a.employeeName.localeCompare(b.employeeName) || a.leaveTypeName.localeCompare(b.leaveTypeName));
+    .sort((a, b) => a.employeeName.localeCompare(b.employeeName));
 
   return { rows, departments: departments ?? [] };
 }

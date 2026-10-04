@@ -35,6 +35,8 @@ const KNOWN_ACTIONS = [
   "organization_branding_updated",
   "organization_logo_changed",
   "organization_logo_removed",
+  // Phase 27 — see lib/leave/actions.ts (setLeaveTypeDays).
+  "leave_type_days_changed",
 ] as const;
 
 const ACTION_LABEL: Record<string, string> = {
@@ -57,6 +59,7 @@ const ACTION_LABEL: Record<string, string> = {
   organization_branding_updated: "Branding updated",
   organization_logo_changed: "Organisation logo changed",
   organization_logo_removed: "Organisation logo removed",
+  leave_type_days_changed: "Leave type days changed",
 };
 
 function formatMetadata(metadata: unknown): string {

@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  LEAVE_TYPE_KEYS,
   LOW_BALANCE_DAYS,
+  approvalPreview,
   balanceStatus,
+  compareLeaveTypes,
   computeRemaining,
   daysInYear,
   firstShortfall,
   formatDays,
   leaveBalancesCsv,
+  leaveTypeOrder,
   prorateAllowance,
   workingDaysByYear,
 } from "./balance";
@@ -159,5 +163,51 @@ describe("leaveBalancesCsv", () => {
     expect(lines[0]).toBe("Year,Employee,Department,Leave type,Allowance,Override,Adjustments,Used,Pending,Remaining,Status");
     expect(lines[1]).toBe('2026,"Mwangi, Jane",Sales,Annual,21,No,2,10,1.5,11.5,OK');
     expect(lines[2]).toBe("2026,Otieno,Unassigned,Unpaid,No limit,No,0,5,0,No limit,No limit");
+  });
+});
+
+describe("fixed leave types (Phase 27)", () => {
+  it("lists exactly Annual, Sick, Emergency in that order", () => {
+    expect([...LEAVE_TYPE_KEYS]).toEqual(["annual", "sick", "emergency"]);
+    expect(leaveTypeOrder("annual")).toBe(0);
+    expect(leaveTypeOrder("emergency")).toBe(2);
+  });
+
+  it("sorts by the fixed order, not alphabetically, and puts archived legacy types last", () => {
+    const rows = [
+      { typeKey: "sick", name: "Sick" },
+      { typeKey: null, name: "Compassionate" },
+      { typeKey: "emergency", name: "Emergency" },
+      { typeKey: "annual", name: "Annual" },
+    ];
+    expect(rows.sort(compareLeaveTypes).map((r) => r.name)).toEqual(["Annual", "Sick", "Emergency", "Compassionate"]);
+  });
+});
+
+describe("approvalPreview", () => {
+  it("shows the balance with and without the pending request", () => {
+    // 21 allowance, 3 pending => 18 remaining. Approving keeps 18; rejecting returns to 21.
+    const lines = approvalPreview(new Map([[2026, 3]]), new Map<number, number | null>([[2026, 18]]));
+    expect(lines).toEqual([{ year: 2026, needed: 3, before: 21, after: 18 }]);
+  });
+
+  it("splits a request that spans year-end", () => {
+    const need = workingDaysByYear("2025-12-29", "2026-01-03", MON_SAT);
+    const lines = approvalPreview(need, new Map<number, number | null>([[2025, 2], [2026, 15]]));
+    expect(lines).toEqual([
+      { year: 2025, needed: 3, before: 5, after: 2 },
+      { year: 2026, needed: 3, before: 18, after: 15 },
+    ]);
+  });
+
+  it("leaves out unlimited types and years with no known balance", () => {
+    expect(approvalPreview(new Map([[2026, 2]]), new Map<number, number | null>([[2026, null]]))).toEqual([]);
+    expect(approvalPreview(new Map([[2026, 2]]), new Map())).toEqual([]);
+  });
+
+  it("does not drift on half days", () => {
+    expect(approvalPreview(new Map([[2026, 0.5]]), new Map<number, number | null>([[2026, 10.1]]))).toEqual([
+      { year: 2026, needed: 0.5, before: 10.6, after: 10.1 },
+    ]);
   });
 });

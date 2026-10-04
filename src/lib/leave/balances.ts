@@ -15,6 +15,8 @@ export type LeaveBalance = {
   departmentId: string | null;
   leaveTypeId: string;
   leaveTypeName: string;
+  /** Stable key of the three fixed types (annual / sick / emergency); null on archived legacy types. */
+  leaveTypeKey: string | null;
   typeActive: boolean;
   isUnlimited: boolean;
   year: number;
@@ -45,6 +47,7 @@ export async function loadLeaveBalances(
     departmentId: r.department_id,
     leaveTypeId: r.leave_type_id,
     leaveTypeName: r.leave_type_name,
+    leaveTypeKey: r.leave_type_key,
     typeActive: r.type_active,
     isUnlimited: r.is_unlimited,
     year: r.year,

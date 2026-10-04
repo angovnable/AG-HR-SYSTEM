@@ -109,34 +109,3 @@ export async function clearLeaveAllowanceOverride(input: {
   refresh();
   return { ok: true };
 }
-
-/** Mark a leave type as "no limit" (e.g. unpaid leave) or restore its limit. Audited. */
-export async function setLeaveTypeUnlimited(input: { leaveTypeId: string; unlimited: boolean }): Promise<ActionResult> {
-  const requester = await requireProfile();
-  requireRole(requester, [...ADMIN_ROLES]);
-  if (!UUID.test(input.leaveTypeId)) return { ok: false, error: "Invalid leave type." };
-
-  const supabase = await createClient();
-  const { data: updated, error } = await supabase
-    .from("leave_types")
-    .update({ is_unlimited: input.unlimited })
-    .eq("id", input.leaveTypeId)
-    .eq("organization_id", requester.organization_id)
-    .select("id, name")
-    .maybeSingle();
-  if (error) return { ok: false, error: error.message };
-  if (!updated) return { ok: false, error: "Leave type not found." };
-
-  await supabase.from("audit_log").insert({
-    organization_id: requester.organization_id,
-    actor_id: requester.id,
-    action: "leave_type_limit_changed",
-    target_table: "leave_types",
-    target_id: updated.id,
-    metadata: { name: updated.name, is_unlimited: input.unlimited },
-  });
-
-  revalidatePath("/admin/settings");
-  refresh();
-  return { ok: true };
-}

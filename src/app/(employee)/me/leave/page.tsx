@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { LeaveRequestForm } from "@/components/employee/leave-request-form";
 import { CancelLeaveButton } from "@/components/employee/cancel-leave-button";
 import { nairobiToday } from "@/lib/payroll/period";
-import { balanceStatus, formatDays } from "@/lib/leave/balance";
+import { balanceStatus, compareLeaveTypes, formatDays } from "@/lib/leave/balance";
 import { loadLeaveBalances } from "@/lib/leave/balances";
 
 /**
@@ -31,7 +31,12 @@ export default async function EmployeeLeavePage() {
   const [previous, current, next] = await Promise.all(
     [currentYear - 1, currentYear, currentYear + 1].map((year) => loadLeaveBalances(supabase, year, profile.id)),
   );
-  const balances = current.filter((b) => b.typeActive).sort((a, b) => a.leaveTypeName.localeCompare(b.leaveTypeName));
+  // Annual, Sick, Emergency — always in that order.
+  const balances = current
+    .filter((b) => b.typeActive)
+    .sort((a, b) =>
+      compareLeaveTypes({ typeKey: a.leaveTypeKey, name: a.leaveTypeName }, { typeKey: b.leaveTypeKey, name: b.leaveTypeName }),
+    );
   const formBalances = [...previous, ...current, ...next]
     .filter((b) => b.typeActive)
     .map((b) => ({ leaveTypeId: b.leaveTypeId, year: b.year, remaining: b.remaining }));
@@ -47,12 +52,12 @@ export default async function EmployeeLeavePage() {
       <div>
         <h1 className="text-xl font-semibold">Leave</h1>
         <p className="text-sm text-muted">
-          Your balance and requests for {currentYear}. Pending requests count against your balance until they&apos;re
-          decided.
+          Your balance and requests for {currentYear}. Days in a pending request are already set aside from your
+          balance; they come back if the request is rejected or cancelled.
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {balances.map((b) => {
           const status = balanceStatus(b.remaining);
           const total = b.allowance + b.adjustments;
@@ -72,12 +77,15 @@ export default async function EmployeeLeavePage() {
                       (status === "over" ? "text-status-red" : status === "low" ? "text-status-amber" : "")
                     }
                   >
-                    {formatDays(b.remaining)}
+                    {formatDays(b.remaining)} <span className="text-sm font-normal text-muted">remaining</span>
+                    {b.pending > 0 && (
+                      <span className="ml-1 text-sm font-normal text-status-amber">
+                        ({formatDays(b.pending)} pending)
+                      </span>
+                    )}
                   </p>
-                  <p className="text-xs text-muted">of {formatDays(total)} days left</p>
                   <p className="mt-1 text-xs text-muted">
-                    {formatDays(b.approved)} used
-                    {b.pending > 0 && ` · ${formatDays(b.pending)} pending`}
+                    {formatDays(b.approved)} used of {formatDays(total)} days
                   </p>
                 </>
               )}
@@ -85,7 +93,7 @@ export default async function EmployeeLeavePage() {
           );
         })}
         {balances.length === 0 && (
-          <Card className="col-span-2 text-center text-sm text-muted">No leave types have been set up yet.</Card>
+          <Card className="text-center text-sm text-muted sm:col-span-3">No leave types have been set up yet.</Card>
         )}
       </div>
 
