@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
+import { nonDeductibleLabel } from "@/lib/attendance/day-display";
 import { loadDepartmentResolver } from "@/lib/org-structure/department-history";
 
 function csvEscape(value: string | number): string {
@@ -33,13 +34,13 @@ export async function GET(request: Request) {
 
   const { data: days } = await supabase
     .from("attendance_days")
-    .select("employee_id, work_date, status, minutes_late, first_clock_in_at, is_manual_override")
+    .select("employee_id, work_date, status, minutes_late, first_clock_in_at, is_manual_override, non_deductible_reason")
     .gte("work_date", start)
     .lte("work_date", end)
     .order("work_date", { ascending: true });
 
   const rows = [
-    ["Employee", "Department", "Date", "Status", "Minutes Late", "First Clock-In", "Manual Override"],
+    ["Employee", "Department", "Date", "Status", "Minutes Late", "First Clock-In", "Manual Override", "Day Type"],
     ...(days ?? []).map((d) => [
       namesById.get(d.employee_id) ?? d.employee_id,
       resolver.nameOn(d.employee_id, currentDepartmentId.get(d.employee_id) ?? null, d.work_date) ?? "",
@@ -48,6 +49,7 @@ export async function GET(request: Request) {
       String(d.minutes_late ?? 0),
       d.first_clock_in_at ?? "",
       d.is_manual_override ? "Yes" : "No",
+      nonDeductibleLabel(d.non_deductible_reason) ?? "",
     ]),
   ];
 

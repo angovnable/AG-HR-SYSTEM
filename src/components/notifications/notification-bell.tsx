@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell } from "lucide-react";
+import { Bell, ChevronDown, ChevronRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { markAllNotificationsRead, markNotificationRead } from "@/lib/notifications/actions";
 import type { Database } from "@/lib/types/database.types";
 import type { NotificationType } from "@/lib/types/enums";
+import { groupBellEntries, nairobiDateKey } from "@/lib/notifications/group";
+import { formatKes } from "@/lib/payroll/lateness-message";
 
 type Notification = Omit<
   Database["public"]["Tables"]["notifications"]["Row"],
@@ -31,7 +33,11 @@ const TYPE_ICON: Record<NotificationType, string> = {
   deduction_reversed: "↩️",
   pay_summary: "🧾",
   payslip_ready: "📄",
+  lateness_deduction_admin: "⏰",
 };
+
+/** The bell fetches more than it once did because same-day lateness items are collapsed into groups. */
+const BELL_LIMIT = 50;
 
 /**
  * FR-NOT-01 to 04's "in-app notification center." Loads the recipient's
@@ -43,6 +49,7 @@ const TYPE_ICON: Record<NotificationType, string> = {
 export function NotificationBell({ profileId }: { profileId: string }) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [open, setOpen] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 
   // FR-MSG-05: a message that arrives while its thread is already on screen
   // needs no bell entry — mark it read on arrival. A ref (not a dependency)
@@ -63,7 +70,7 @@ export function NotificationBell({ profileId }: { profileId: string }) {
       .select("*")
       .eq("profile_id", profileId)
       .order("created_at", { ascending: false })
-      .limit(20)
+      .limit(BELL_LIMIT)
       .returns<Notification[]>()
       .then(({ data }) => {
         if (!cancelled && data) setNotifications(data);
@@ -78,7 +85,7 @@ export function NotificationBell({ profileId }: { profileId: string }) {
           const incoming = payload.new as Notification;
           const viewingThread = incoming.type === "new_message" && incoming.link === pathnameRef.current;
           setNotifications((prev) =>
-            [viewingThread ? { ...incoming, read_at: new Date().toISOString() } : incoming, ...prev].slice(0, 20),
+            [viewingThread ? { ...incoming, read_at: new Date().toISOString() } : incoming, ...prev].slice(0, BELL_LIMIT),
           );
           if (viewingThread) void markNotificationRead(incoming.id);
         },
@@ -92,6 +99,16 @@ export function NotificationBell({ profileId }: { profileId: string }) {
   }, [profileId]);
 
   const unreadCount = notifications.filter((n) => !n.read_at).length;
+  const entries = groupBellEntries(notifications);
+
+  function toggleGroup(key: string) {
+    setExpandedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
 
   async function handleOpenNotification(notification: Notification) {
     if (!notification.read_at) {
@@ -106,6 +123,27 @@ export function NotificationBell({ profileId }: { profileId: string }) {
   async function handleMarkAllRead() {
     setNotifications((prev) => prev.map((n) => ({ ...n, read_at: n.read_at ?? new Date().toISOString() })));
     await markAllNotificationsRead();
+  }
+
+  function renderItem(n: Notification) {
+    return (
+      <Link
+        key={n.id}
+        href={n.link ?? "#"}
+        onClick={() => handleOpenNotification(n)}
+        className={cn(
+          "flex gap-3 border-b border-border px-4 py-3 text-sm last:border-0 hover:bg-background",
+          !n.read_at && "bg-primary/5",
+        )}
+      >
+        <span className="text-base leading-none">{TYPE_ICON[n.type]}</span>
+        <span className="flex-1">
+          <span className="block font-medium">{n.title}</span>
+          <span className="block text-muted">{n.body}</span>
+        </span>
+        {!n.read_at && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" />}
+      </Link>
+    );
   }
 
   return (
@@ -149,24 +187,47 @@ export function NotificationBell({ profileId }: { profileId: string }) {
               {notifications.length === 0 && (
                 <p className="px-4 py-6 text-center text-sm text-muted">Nothing yet.</p>
               )}
-              {notifications.map((n) => (
-                <Link
-                  key={n.id}
-                  href={n.link ?? "#"}
-                  onClick={() => handleOpenNotification(n)}
-                  className={cn(
-                    "flex gap-3 border-b border-border px-4 py-3 text-sm last:border-0 hover:bg-background",
-                    !n.read_at && "bg-primary/5",
-                  )}
-                >
-                  <span className="text-base leading-none">{TYPE_ICON[n.type]}</span>
-                  <span className="flex-1">
-                    <span className="block font-medium">{n.title}</span>
-                    <span className="block text-muted">{n.body}</span>
-                  </span>
-                  {!n.read_at && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" />}
-                </Link>
-              ))}
+              {entries.map((entry) => {
+                if (entry.kind === "single") return renderItem(entry.item);
+                const expanded = expandedGroups.has(entry.key);
+                const unread = entry.items.filter((i) => !i.read_at).length;
+                return (
+                  <div key={entry.key} className="border-b border-border last:border-0">
+                    <button
+                      type="button"
+                      onClick={() => toggleGroup(entry.key)}
+                      aria-expanded={expanded}
+                      className={cn(
+                        "flex w-full gap-3 px-4 py-3 text-left text-sm hover:bg-background",
+                        unread > 0 && "bg-primary/5",
+                      )}
+                    >
+                      <span className="text-base leading-none">{TYPE_ICON[entry.type as NotificationType]}</span>
+                      <span className="flex-1">
+                        <span className="block font-medium">
+                          {entry.items.length} late arrival deductions
+                          {entry.dateKey === nairobiDateKey(new Date().toISOString()) ? " today" : ` on ${entry.dateKey}`}
+                        </span>
+                        <span className="block text-muted">
+                          {entry.totalKes != null ? `${formatKes(entry.totalKes)} in total. ` : ""}
+                          {expanded ? "Tap to hide who" : "Tap to see who"}
+                        </span>
+                      </span>
+                      {unread > 0 && (
+                        <span className="mt-0.5 h-fit rounded-full bg-primary px-1.5 text-[10px] font-semibold text-white">
+                          {unread}
+                        </span>
+                      )}
+                      {expanded ? <ChevronDown size={16} className="mt-0.5 shrink-0" /> : <ChevronRight size={16} className="mt-0.5 shrink-0" />}
+                    </button>
+                    {expanded && (
+                      <div className="border-t border-border bg-background/50 pl-4">
+                        {entry.items.map((n) => renderItem(n))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </>

@@ -9,9 +9,20 @@ import {
   flushClockQueue,
   readQueue,
 } from "@/lib/attendance/offline-queue";
+import { nonDeductibleLabel } from "@/lib/attendance/day-display";
+import type { LatenessRule } from "@/lib/payroll/deductions";
+import { buildLateClockInMessage, pluralMinutes } from "@/lib/payroll/lateness-message";
 
 type ClockResult =
-  | { success: true; status: "on_time" | "late" | null; minutes_late: number | null }
+  | {
+      success: true;
+      status: "on_time" | "late" | null;
+      minutes_late: number | null;
+      /** Raw minutes from the official start time (Phase 28B); the figure the deduction uses. */
+      late_minutes_since_start?: number | null;
+      /** Set when the day is non-deductible, e.g. "public_holiday" (Phase 28B). */
+      non_deductible_reason?: string | null;
+    }
   | { success: false; reason: string; distance_meters?: number; radius_meters?: number };
 
 const REASON_MESSAGE: Record<string, string> = {
@@ -26,9 +37,15 @@ const REASON_MESSAGE: Record<string, string> = {
 export function ClockInWidget({
   nextEventType,
   locationName,
+  latenessRule,
+  dailyWage,
 }: {
   nextEventType: "clock_in" | "clock_out";
   locationName: string | null;
+  /** The organisation's first-block rule, for the live "KES x will be deducted" message. */
+  latenessRule: LatenessRule;
+  /** Base salary ÷ working days per month; null when it can't be previewed. */
+  dailyWage: number | null;
 }) {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{
@@ -128,10 +145,27 @@ export function ClockInWidget({
       return;
     }
 
+    // Phase 28B: a non-deductible day (public holiday today) is never late —
+    // no late status, no deduction, no warning. The reason comes from the
+    // database (record_clock_event), not from a second copy of the rule here.
+    if (result.non_deductible_reason) {
+      setMessage({
+        tone: "success",
+        text:
+          nextEventType === "clock_out"
+            ? "Clocked out."
+            : `Clocked in — ${nonDeductibleLabel(result.non_deductible_reason)?.toLowerCase()}, so no lateness applies.`,
+      });
+      return;
+    }
+
     if (result.status === "late") {
+      // Same rule as the backend: calculateLatenessDeduction() in deductions.ts.
+      const raw = result.late_minutes_since_start ?? result.minutes_late ?? 0;
+      const live = buildLateClockInMessage({ rawMinutes: raw, rule: latenessRule, dailyWage });
       setMessage({
         tone: "info",
-        text: `Clocked in — ${result.minutes_late} minute${result.minutes_late === 1 ? "" : "s"} late.`,
+        text: live ? live.text : `You're ${pluralMinutes(raw)} late.`,
       });
     } else if (result.status === "on_time") {
       setMessage({ tone: "success", text: "Clocked in — on time." });

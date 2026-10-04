@@ -29,7 +29,7 @@ export default async function EmployeePayrollDetailPage({
 
   let query = supabase
     .from("deductions")
-    .select("id, work_date, deduction_type, amount, hours_late, is_reversed, reversed_reason, adjustment_reason")
+    .select("id, work_date, deduction_type, amount, hours_late, is_reversed, reversed_reason, adjustment_reason, late_minutes, converted_from_lateness")
     .eq("employee_id", employeeId)
     .order("work_date", { ascending: false });
 
@@ -82,6 +82,12 @@ export default async function EmployeePayrollDetailPage({
                   <td className="px-4 py-3">{d.work_date}</td>
                   <td className="px-4 py-3">
                     <span className="capitalize">{d.deduction_type}</span>
+                    {d.converted_from_lateness && (
+                      <span className="ml-1 rounded bg-status-amber-bg px-1.5 py-0.5 text-xs font-medium text-status-amber">
+                        Converted from lateness
+                      </span>
+                    )}
+                    {d.late_minutes != null && ` — ${d.late_minutes} min late`}
                     {d.hours_late != null && ` — ${d.hours_late}h late`}
                     {d.adjustment_reason && (
                       <div className="text-xs text-muted">{d.adjustment_reason}</div>
@@ -135,6 +141,12 @@ export default async function EmployeePayrollDetailPage({
                 KES {Number(d.amount).toLocaleString()}
               </span>
             </div>
+            {d.converted_from_lateness && (
+              <p className="text-xs font-medium text-status-amber">Converted from lateness</p>
+            )}
+            {d.late_minutes != null && (
+              <p className="text-xs text-muted">{d.late_minutes} min late</p>
+            )}
             {d.hours_late != null && (
               <p className="text-xs text-muted">{d.hours_late}h late</p>
             )}

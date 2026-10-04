@@ -5,6 +5,7 @@ import { requireProfile, requireRole } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
 import { StatusBadge, type Status } from "@/components/ui/status-badge";
 import { attendanceRate, groupAttendanceCounts } from "@/lib/reports/attendance-summary";
+import { countableDays, isNonDeductibleDay, lateDetail, nonDeductibleLabel } from "@/lib/attendance/day-display";
 
 function defaultRange(startParam?: string, endParam?: string) {
   const now = new Date();
@@ -40,14 +41,15 @@ export default async function EmployeeAttendanceTrendPage({
 
   const { data: days } = await supabase
     .from("attendance_days")
-    .select("work_date, status, minutes_late, first_clock_in_at, is_manual_override")
+    .select("work_date, status, minutes_late, first_clock_in_at, is_manual_override, non_deductible_reason")
     .eq("employee_id", employeeId)
     .gte("work_date", start)
     .lte("work_date", end)
     .order("work_date", { ascending: false });
 
+  // Phase 28B: holiday / non-deductible days are ignored by the attendance-rate summary.
   const counts = groupAttendanceCounts(
-    days ?? [],
+    countableDays(days ?? []),
     (d) => d.status as "on_time" | "late" | "absent" | "on_leave",
     () => "employee",
   ).get("employee") ?? { onTime: 0, late: 0, absent: 0, onLeave: 0 };
@@ -111,12 +113,18 @@ export default async function EmployeeAttendanceTrendPage({
                     hour: "2-digit",
                     minute: "2-digit",
                   })}
-                  {day.status === "late" && ` — ${day.minutes_late} min late`}
+                  {lateDetail(day) && ` — ${lateDetail(day)}`}
                 </p>
               )}
               {day.is_manual_override && <p className="text-xs text-muted">Adjusted by admin</p>}
             </div>
-            <StatusBadge status={day.status as Status} />
+            {isNonDeductibleDay(day) ? (
+              <span className="rounded-full bg-status-green-bg px-2.5 py-1 text-xs font-medium text-status-green">
+                {nonDeductibleLabel(day.non_deductible_reason)}
+              </span>
+            ) : (
+              <StatusBadge status={day.status as Status} />
+            )}
           </Card>
         ))}
         {days?.length === 0 && (

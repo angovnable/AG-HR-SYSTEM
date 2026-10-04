@@ -27,6 +27,10 @@ export type RawDeduction = {
   amount: number;
   hours_late: number | null;
   adjustment_reason: string | null;
+  /** Phase 28: raw minutes late from the official start (new lateness rule). NULL on older rows. */
+  late_minutes?: number | null;
+  /** Phase 28: an absent row created because lateness exceeded half the daily wage. */
+  converted_from_lateness?: boolean | null;
 };
 
 export type RawBonus = {
@@ -35,7 +39,7 @@ export type RawBonus = {
   amount: number;
 };
 
-export type DeductionKind = "late" | "absent" | "manual" | "other";
+export type DeductionKind = "late" | "absent" | "converted" | "manual" | "other";
 
 export type DeductionGroup = {
   kind: DeductionKind;
@@ -46,8 +50,10 @@ export type DeductionGroup = {
   /** The raw work dates behind this line, oldest first. */
   dates: string[];
   count: number;
-  /** Whole hours late across the group; null when not a late line or unknown. */
+  /** Whole hours late across the group (legacy hourly rule); null when not a late line or unknown. */
   hours: number | null;
+  /** Total minutes late across the group (Phase 28 rule); null when not a late line or any row lacks it. */
+  minutes: number | null;
   amount: number;
   /** Full, untruncated admin reason for a manual line (on-screen detail). */
   fullReason: string | null;
@@ -171,19 +177,25 @@ export function groupDeductions(rows: RawDeduction[]): DeductionGroup[] {
     // snapshots may not) — a partial total would understate the lateness.
     const hours = known.length === late.length ? known.reduce((sum, r) => sum + (r.hours_late ?? 0), 0) : null;
     const hoursText = hours != null && hours > 0 ? ` (${hours} ${hours === 1 ? "hr" : "hrs"} total)` : "";
+    // Phase 28 rows carry raw minutes instead of hours; show them when every row has them.
+    const minutes = late.every((r) => r.late_minutes != null) ? late.reduce((sum, r) => sum + (r.late_minutes ?? 0), 0) : null;
+    const minutesText = hours == null && minutes != null ? ` (${minutes} ${minutes === 1 ? "min" : "mins"} total)` : "";
     groups.push({
       kind: "late",
-      label: `Late arrivals × ${late.length}${hoursText}`,
+      label: `Late arrivals × ${late.length}${hoursText}${minutesText}`,
       dateText: listDates(late.map((r) => r.work_date)),
       dates: late.map((r) => r.work_date),
       count: late.length,
       hours,
+      minutes,
       amount: sumCents(late.map((r) => r.amount)),
       fullReason: null,
     });
   }
 
-  const absent = sorted.filter((r) => r.deduction_type === "absent");
+  const absentAll = sorted.filter((r) => r.deduction_type === "absent");
+  const converted = absentAll.filter((r) => r.converted_from_lateness === true);
+  const absent = absentAll.filter((r) => r.converted_from_lateness !== true);
   if (absent.length > 0) {
     const inLabel = absent.length <= 3;
     groups.push({
@@ -193,7 +205,25 @@ export function groupDeductions(rows: RawDeduction[]): DeductionGroup[] {
       dates: absent.map((r) => r.work_date),
       count: absent.length,
       hours: null,
+      minutes: null,
       amount: sumCents(absent.map((r) => r.amount)),
+      fullReason: null,
+    });
+  }
+
+  // Phase 28: days where lateness passed half the daily wage and was charged as a full absent day.
+  if (converted.length > 0) {
+    const inLabel = converted.length <= 3;
+    const minutes = converted.every((r) => r.late_minutes != null) ? converted.reduce((sum, r) => sum + (r.late_minutes ?? 0), 0) : null;
+    groups.push({
+      kind: "converted",
+      label: `Absent day, converted from lateness × ${converted.length}${inLabel ? ` (${converted.map((r) => formatShortDate(r.work_date)).join(", ")})` : ""}`,
+      dateText: inLabel ? null : listDates(converted.map((r) => r.work_date)),
+      dates: converted.map((r) => r.work_date),
+      count: converted.length,
+      hours: null,
+      minutes,
+      amount: sumCents(converted.map((r) => r.amount)),
       fullReason: null,
     });
   }
@@ -207,6 +237,7 @@ export function groupDeductions(rows: RawDeduction[]): DeductionGroup[] {
       dates: [r.work_date],
       count: 1,
       hours: null,
+      minutes: null,
       amount: toCents(r.amount) / 100,
       fullReason: reason,
     });
@@ -224,6 +255,7 @@ export function groupDeductions(rows: RawDeduction[]): DeductionGroup[] {
       dates: rowsOfType.map((r) => r.work_date),
       count: rowsOfType.length,
       hours: null,
+      minutes: null,
       amount: sumCents(rowsOfType.map((r) => r.amount)),
       fullReason: null,
     });
@@ -304,7 +336,13 @@ export function reversedFootnote(count: number): string | null {
 export function explainDeductionGroup(group: DeductionGroup): string {
   switch (group.kind) {
     case "late":
-      return "Recorded when you clocked in more than the grace period after your work location's start time. Late time is charged per full hour at your organisation's rate; arrivals under one hour are listed at KES 0.00.";
+      if (group.hours != null) {
+        // Rows written before Phase 28 used the old hourly rule.
+        return "Recorded when you clocked in more than the grace period after your work location's start time. Late time was charged per full hour at your organisation's rate; arrivals under one hour are listed at KES 0.00.";
+      }
+      return "Recorded when you clocked in more than the grace period after your work location's start time. Minutes are counted from the official start time: a flat first-block amount covers the first block, then each further minute is charged at the per-minute rate your organisation has set.";
+    case "converted":
+      return "You clocked in late, but the lateness charge would have been more than half of a day's pay, so the day was counted as a full absent day instead. You are not charged the lateness amount on top of it. Your attendance record still shows that you came in.";
     case "absent":
       return "Recorded when no clock-in was found for a working day and no approved leave covered it.";
     case "manual":

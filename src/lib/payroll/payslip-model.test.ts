@@ -218,6 +218,59 @@ describe("reversed footnote", () => {
   });
 });
 
+describe("Phase 28 deductions", () => {
+  const phase28Late = (work_date: string, late_minutes: number, amount: number): RawDeduction => ({
+    work_date,
+    deduction_type: "late",
+    amount,
+    hours_late: null,
+    adjustment_reason: null,
+    late_minutes,
+    converted_from_lateness: false,
+  });
+  const convertedAbsence = (work_date: string, late_minutes: number, amount: number): RawDeduction => ({
+    work_date,
+    deduction_type: "absent",
+    amount,
+    hours_late: null,
+    adjustment_reason: null,
+    late_minutes,
+    converted_from_lateness: true,
+  });
+
+  it("totals raw minutes on new lateness rows instead of hours", () => {
+    const [g] = groupDeductions([phase28Late("2026-09-02", 45, 75), phase28Late("2026-09-05", 10, 50)]);
+    expect(g.label).toBe("Late arrivals × 2 (55 mins total)");
+    expect(g.minutes).toBe(55);
+    expect(g.hours).toBeNull();
+    expect(g.amount).toBe(125);
+    expect(explainDeductionGroup(g)).toMatch(/first-block/i);
+  });
+
+  it("keeps the legacy hours wording for old rows", () => {
+    const [g] = groupDeductions([late("2026-09-02", 2, 100)]);
+    expect(g.label).toContain("2 hrs total");
+    expect(explainDeductionGroup(g)).toMatch(/per full hour/);
+  });
+
+  it("labels converted days separately from plain absences", () => {
+    const groups = groupDeductions([
+      absent("2026-09-12"),
+      convertedAbsence("2026-09-14", 301, 1000),
+    ]);
+    expect(groups.map((g) => g.kind)).toEqual(["absent", "converted"]);
+    expect(groups[0].label).toBe("Absent × 1 (12 Sep)");
+    expect(groups[1].label).toBe("Absent day, converted from lateness × 1 (14 Sep)");
+    expect(groups[1].amount).toBe(1000);
+    expect(explainDeductionGroup(groups[1])).toMatch(/more than half/);
+  });
+
+  it("treats a snapshot line without the new keys as a plain absence", () => {
+    const [g] = groupDeductions([{ work_date: "2026-09-12", deduction_type: "absent", amount: 1000, hours_late: null, adjustment_reason: null }]);
+    expect(g.kind).toBe("absent");
+  });
+});
+
 describe("explainDeductionGroup", () => {
   it("quotes the admin's full reason for manual items", () => {
     const [g] = groupDeductions([manual("2026-09-08", 500, "Unreturned access card")]);

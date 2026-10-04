@@ -7,6 +7,8 @@ import { PayEventRefresh } from "@/components/notifications/pay-event-refresh";
 import { loadMonthSummary } from "@/lib/payroll/month-summary";
 import { currentPeriod } from "@/lib/payroll/period";
 import { StatusBadge, type Status } from "@/components/ui/status-badge";
+import { nonDeductibleLabel } from "@/lib/attendance/day-display";
+import { calculateAbsenceDeduction, DEFAULT_LATENESS_RULE } from "@/lib/payroll/deductions";
 
 export default async function EmployeeHomePage() {
   const profile = await requireProfile();
@@ -16,7 +18,7 @@ export default async function EmployeeHomePage() {
   todayStart.setHours(0, 0, 0, 0);
 
   // Independent queries — run them together instead of one after another.
-  const [locationResult, eventsResult, statusResult, monthSummary] = await Promise.all([
+  const [locationResult, eventsResult, statusResult, monthSummary, settingsResult] = await Promise.all([
     profile.work_location_id
       ? supabase.from("work_locations").select("name").eq("id", profile.work_location_id).single()
       : Promise.resolve({ data: null }),
@@ -28,16 +30,34 @@ export default async function EmployeeHomePage() {
       .order("client_captured_at", { ascending: true }),
     supabase
       .from("attendance_days")
-      .select("status, minutes_late")
+      .select("status, minutes_late, non_deductible_reason")
       .eq("employee_id", profile.id)
       .eq("work_date", new Date().toISOString().slice(0, 10))
       .maybeSingle(),
     // Phase 21 (FR-NTF-04): month-to-date bonuses, deductions, projected net.
     loadMonthSummary(supabase, profile.id, profile.base_salary, currentPeriod()),
+    // Phase 28B: the organisation's lateness rule + working days, for the live clock-in message.
+    supabase
+      .from("organization_settings")
+      .select("late_first_block_minutes, late_first_block_amount_kes, working_days_per_month")
+      .eq("organization_id", profile.organization_id)
+      .maybeSingle(),
   ]);
   const locationName = locationResult.data?.name ?? null;
   const todayEvents = eventsResult.data;
   const todayStatus = statusResult.data;
+  const settings = settingsResult.data;
+  const latenessRule = settings
+    ? {
+        blockMinutes: settings.late_first_block_minutes,
+        blockAmountKes: Number(settings.late_first_block_amount_kes),
+      }
+    : DEFAULT_LATENESS_RULE;
+  // Same daily wage the backend cap uses (salary ÷ working days per month); null = can't preview.
+  const dailyWage =
+    profile.base_salary != null && settings && settings.working_days_per_month > 0
+      ? calculateAbsenceDeduction(Number(profile.base_salary), settings.working_days_per_month)
+      : null;
 
   const lastEvent = todayEvents?.[todayEvents.length - 1];
   const nextEventType = lastEvent?.event_type === "clock_in" ? "clock_out" : "clock_in";
@@ -55,12 +75,22 @@ export default async function EmployeeHomePage() {
             })}
           </p>
         </div>
-        {todayStatus && (
-          <StatusBadge status={todayStatus.status as Status} />
-        )}
+        {todayStatus &&
+          (todayStatus.non_deductible_reason ? (
+            <span className="rounded-full bg-status-green-bg px-2.5 py-1 text-xs font-medium text-status-green">
+              {nonDeductibleLabel(todayStatus.non_deductible_reason)}
+            </span>
+          ) : (
+            <StatusBadge status={todayStatus.status as Status} />
+          ))}
       </div>
 
-      <ClockInWidget nextEventType={nextEventType} locationName={locationName} />
+      <ClockInWidget
+        nextEventType={nextEventType}
+        locationName={locationName}
+        latenessRule={latenessRule}
+        dailyWage={dailyWage}
+      />
 
       <ThisMonthCard summary={monthSummary} />
       <PayEventRefresh profileId={profile.id} />

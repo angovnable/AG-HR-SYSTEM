@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
 import { StatusBadge, type Status } from "@/components/ui/status-badge";
+import { isNonDeductibleDay, lateDetail, nonDeductibleLabel } from "@/lib/attendance/day-display";
 
 export default async function AttendanceHistoryPage() {
   const profile = await requireProfile();
@@ -9,7 +10,7 @@ export default async function AttendanceHistoryPage() {
 
   const { data: days } = await supabase
     .from("attendance_days")
-    .select("work_date, status, minutes_late, first_clock_in_at, is_manual_override")
+    .select("work_date, status, minutes_late, first_clock_in_at, is_manual_override, non_deductible_reason")
     .eq("employee_id", profile.id)
     .order("work_date", { ascending: false })
     .limit(60);
@@ -39,14 +40,20 @@ export default async function AttendanceHistoryPage() {
                     hour: "2-digit",
                     minute: "2-digit",
                   })}
-                  {day.status === "late" && ` — ${day.minutes_late} min late`}
+                  {lateDetail(day) && ` — ${lateDetail(day)}`}
                 </p>
               )}
               {day.is_manual_override && (
                 <p className="text-xs text-muted">Adjusted by admin</p>
               )}
             </div>
-            <StatusBadge status={day.status as Status} />
+            {isNonDeductibleDay(day) ? (
+              <span className="rounded-full bg-status-green-bg px-2.5 py-1 text-xs font-medium text-status-green">
+                {nonDeductibleLabel(day.non_deductible_reason)}
+              </span>
+            ) : (
+              <StatusBadge status={day.status as Status} />
+            )}
           </Card>
         ))}
         {days?.length === 0 && (

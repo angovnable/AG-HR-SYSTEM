@@ -20,9 +20,11 @@ export type MonthSummary = {
   net: number | null;
   bonusCount: number;
   deductionCount: number;
+  /** Phase 28: how many of the deductions are absent days converted from lateness. */
+  convertedCount: number;
 };
 
-type Money = { amount: number | string; is_reversed?: boolean };
+type Money = { amount: number | string; is_reversed?: boolean; converted_from_lateness?: boolean | null };
 
 /** Pure: sums non-reversed rows in integer cents and computes net. */
 export function summarizeMonth(input: {
@@ -51,6 +53,7 @@ export function summarizeMonth(input: {
     net: hasSalary ? netPay(base, bonuses, deductions) : null,
     bonusCount: bonusRows.length,
     deductionCount: deductionRows.length,
+    convertedCount: deductionRows.filter((r) => r.converted_from_lateness === true).length,
   };
 }
 
@@ -70,7 +73,7 @@ export async function loadMonthSummary(
       .eq("pay_period", period),
     supabase
       .from("deductions")
-      .select("amount, is_reversed")
+      .select("amount, is_reversed, converted_from_lateness")
       .eq("employee_id", employeeId)
       .gte("work_date", start)
       .lte("work_date", end),

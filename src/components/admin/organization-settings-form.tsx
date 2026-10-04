@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { InfoTooltip } from "@/components/ui/info-tooltip";
+import { describeLatenessRule, validateLatenessSettings } from "@/lib/payroll/lateness-settings";
 
 const DAYS = [
   { value: 0, label: "Sun" },
@@ -22,7 +23,8 @@ export function OrganizationSettingsForm({
   initial,
 }: {
   initial: {
-    lateDeductionRateKesPerHour: number;
+    lateFirstBlockMinutes: number;
+    lateFirstBlockAmountKes: number;
     workingDaysPerMonth: number;
     workingDaysOfWeek: number[];
     documentExpiryAlertDays: number;
@@ -30,7 +32,8 @@ export function OrganizationSettingsForm({
   };
 }) {
   const router = useRouter();
-  const [rate, setRate] = useState(String(initial.lateDeductionRateKesPerHour));
+  const [blockMinutes, setBlockMinutes] = useState(String(initial.lateFirstBlockMinutes));
+  const [blockAmount, setBlockAmount] = useState(String(initial.lateFirstBlockAmountKes));
   const [days, setDays] = useState(String(initial.workingDaysPerMonth));
   const [weekDays, setWeekDays] = useState<number[]>(initial.workingDaysOfWeek);
   const [expiryAlertDays, setExpiryAlertDays] = useState(String(initial.documentExpiryAlertDays));
@@ -49,10 +52,20 @@ export function OrganizationSettingsForm({
     e.preventDefault();
     setError(null);
     setSaved(false);
+
+    const lateError = validateLatenessSettings({
+      blockMinutes: parseInt(blockMinutes, 10),
+      blockAmountKes: parseFloat(blockAmount),
+    });
+    if (lateError) {
+      setError(lateError);
+      return;
+    }
     setLoading(true);
 
     const result = await updateOrganizationSettings({
-      lateDeductionRateKesPerHour: parseFloat(rate),
+      lateFirstBlockMinutes: parseInt(blockMinutes, 10),
+      lateFirstBlockAmountKes: parseFloat(blockAmount),
       workingDaysPerMonth: parseInt(days, 10),
       workingDaysOfWeek: weekDays,
       documentExpiryAlertDays: parseInt(expiryAlertDays, 10),
@@ -81,22 +94,59 @@ export function OrganizationSettingsForm({
             Saved.
           </p>
         )}
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <div className="mb-1.5 flex items-center gap-1.5">
-              <Label className="mb-0" htmlFor="rate">Late deduction rate (KES/hour)</Label>
-              <InfoTooltip text="Charged per hour an employee is late past their work location's grace period. E.g. 1.5 hours late at this rate deducts 1.5x the rate from that day's pay." />
+        <div className="space-y-3 rounded-lg border border-border p-3">
+          <p className="text-sm font-medium">Late arrival deduction</p>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <div className="mb-1.5 flex items-center gap-1.5">
+                <Label className="mb-0" htmlFor="blockMinutes">First block (minutes)</Label>
+                <InfoTooltip text="Anyone past the grace period but within this many minutes of the official start time pays the flat first-block amount. After it, each minute late is charged at the derived per-minute rate." />
+              </div>
+              <Input
+                id="blockMinutes"
+                type="number"
+                min={1}
+                max={480}
+                step={1}
+                required
+                value={blockMinutes}
+                onChange={(e) => setBlockMinutes(e.target.value)}
+              />
             </div>
-            <Input
-              id="rate"
-              type="number"
-              min={0}
-              step="0.01"
-              required
-              value={rate}
-              onChange={(e) => setRate(e.target.value)}
-            />
+            <div>
+              <div className="mb-1.5 flex items-center gap-1.5">
+                <Label className="mb-0" htmlFor="blockAmount">First block amount (KES)</Label>
+                <InfoTooltip text="The flat deduction for the first block. The per-minute rate after it is this amount divided by the block length, so there is only one figure to keep right." />
+              </div>
+              <Input
+                id="blockAmount"
+                type="number"
+                min={0}
+                step="0.01"
+                required
+                value={blockAmount}
+                onChange={(e) => setBlockAmount(e.target.value)}
+              />
+            </div>
           </div>
+          <p className="text-xs text-muted">
+            {validateLatenessSettings({
+              blockMinutes: parseInt(blockMinutes, 10),
+              blockAmountKes: parseFloat(blockAmount),
+            }) === null
+              ? `Per-minute rate (calculated, not editable): ${describeLatenessRule(
+                  parseInt(blockMinutes, 10),
+                  parseFloat(blockAmount),
+                )}`
+              : "Enter a valid block length and amount to see the per-minute rate."}
+          </p>
+          <p className="text-xs text-muted">
+            Lateness is counted from the official start time; the grace period (set per work location) only decides
+            whether the day counts as late. If the deduction would be more than half of a day&apos;s pay, the day is
+            charged as a full absent day instead.
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
           <div>
             <div className="mb-1.5 flex items-center gap-1.5">
               <Label className="mb-0" htmlFor="days">Working days per month</Label>

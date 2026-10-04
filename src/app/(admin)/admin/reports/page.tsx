@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { countableDays } from "@/lib/attendance/day-display";
 import { CalendarDays, Download, ScrollText, Target } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
@@ -42,7 +43,7 @@ export default async function ReportsPage({
 
   const { data: days } = await supabase
     .from("attendance_days")
-    .select("employee_id, status, work_date")
+    .select("employee_id, status, work_date, non_deductible_reason")
     .gte("work_date", start)
     .lte("work_date", end);
 
@@ -51,7 +52,8 @@ export default async function ReportsPage({
   // rewrites past reports.
   const resolver = await loadDepartmentResolver(supabase);
   const currentDepartmentId = new Map((employees ?? []).map((e) => [e.id, e.department_id]));
-  const rows = (days ?? []).map((d) => ({
+  // Phase 28B: holiday / non-deductible days are ignored by the attendance summary.
+  const rows = countableDays(days ?? []).map((d) => ({
     status: d.status as AttendanceStatus,
     department:
       resolver.nameOn(d.employee_id, currentDepartmentId.get(d.employee_id) ?? null, d.work_date) ?? "Unassigned",

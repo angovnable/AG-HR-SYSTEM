@@ -39,6 +39,13 @@ export function ThisMonthCard({ summary, showPayslipLink = true }: { summary: Mo
         <span className="text-muted">Deductions{summary.deductionCount > 0 ? ` (${summary.deductionCount})` : ""}</span>
         <span className="text-status-red">-{kes(summary.deductions)}</span>
       </div>
+      {summary.convertedCount > 0 && (
+        <p className="text-xs text-muted">
+          {summary.convertedCount === 1
+            ? "1 deduction is a late day counted as an absent day (converted from lateness)."
+            : `${summary.convertedCount} deductions are late days counted as absent days (converted from lateness).`}
+        </p>
+      )}
 
       {summary.net != null ? (
         <div className="flex justify-between border-t border-border pt-2 text-sm font-semibold">

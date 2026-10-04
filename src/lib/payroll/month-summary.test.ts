@@ -33,4 +33,19 @@ describe("summarizeMonth", () => {
     expect(s.net).toBeNull();
     expect(s.bonuses).toBe(100);
   });
+
+  it("counts deductions that are absent days converted from lateness", () => {
+    const s = summarizeMonth({
+      period: "2026-10",
+      baseSalary: 26000,
+      bonuses: [],
+      deductions: [
+        { amount: 1000, converted_from_lateness: true },
+        { amount: 75, converted_from_lateness: false },
+        { amount: 1000, converted_from_lateness: true, is_reversed: true },
+      ],
+    });
+    expect(s.deductionCount).toBe(2);
+    expect(s.convertedCount).toBe(1);
+  });
 });

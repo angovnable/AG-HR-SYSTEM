@@ -96,6 +96,7 @@ export type Database = {
           id: string
           is_manual_override: boolean
           late_minutes_since_start: number | null
+          non_deductible_reason: string | null
           minutes_late: number
           organization_id: string
           override_by: string | null
@@ -112,6 +113,7 @@ export type Database = {
           id?: string
           is_manual_override?: boolean
           late_minutes_since_start?: number | null
+          non_deductible_reason?: string | null
           minutes_late?: number
           organization_id: string
           override_by?: string | null
@@ -128,6 +130,7 @@ export type Database = {
           id?: string
           is_manual_override?: boolean
           late_minutes_since_start?: number | null
+          non_deductible_reason?: string | null
           minutes_late?: number
           organization_id?: string
           override_by?: string | null
@@ -393,6 +396,10 @@ export type Database = {
           deduction_type: string
           employee_id: string
           hours_late: number | null
+          late_minutes: number | null
+          rule_block_minutes: number | null
+          rule_block_amount_kes: number | null
+          converted_from_lateness: boolean
           id: string
           is_manual_adjustment: boolean
           is_reversed: boolean
@@ -412,6 +419,10 @@ export type Database = {
           deduction_type: string
           employee_id: string
           hours_late?: number | null
+          late_minutes?: number | null
+          rule_block_minutes?: number | null
+          rule_block_amount_kes?: number | null
+          converted_from_lateness?: boolean
           id?: string
           is_manual_adjustment?: boolean
           is_reversed?: boolean
@@ -431,6 +442,10 @@ export type Database = {
           deduction_type?: string
           employee_id?: string
           hours_late?: number | null
+          late_minutes?: number | null
+          rule_block_minutes?: number | null
+          rule_block_amount_kes?: number | null
+          converted_from_lateness?: boolean
           id?: string
           is_manual_adjustment?: boolean
           is_reversed?: boolean
@@ -1489,6 +1504,8 @@ export type Database = {
           document_expiry_alert_days: number
           inactivity_timeout_minutes: number
           late_deduction_rate_kes_per_hour: number
+          late_first_block_minutes: number
+          late_first_block_amount_kes: number
           organization_id: string
           performance_review_cycle: string
           updated_at: string
@@ -1500,6 +1517,8 @@ export type Database = {
           document_expiry_alert_days?: number
           inactivity_timeout_minutes?: number
           late_deduction_rate_kes_per_hour?: number
+          late_first_block_minutes?: number
+          late_first_block_amount_kes?: number
           organization_id: string
           performance_review_cycle?: string
           updated_at?: string
@@ -1511,6 +1530,8 @@ export type Database = {
           document_expiry_alert_days?: number
           inactivity_timeout_minutes?: number
           late_deduction_rate_kes_per_hour?: number
+          late_first_block_minutes?: number
+          late_first_block_amount_kes?: number
           organization_id?: string
           performance_review_cycle?: string
           updated_at?: string

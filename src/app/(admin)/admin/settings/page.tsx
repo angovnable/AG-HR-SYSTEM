@@ -20,7 +20,7 @@ export default async function SettingsPage() {
   const supabase = await createClient();
   const { data: settings } = await supabase
     .from("organization_settings")
-    .select("late_deduction_rate_kes_per_hour, working_days_per_month, working_days_of_week, document_expiry_alert_days, inactivity_timeout_minutes")
+    .select("late_first_block_minutes, late_first_block_amount_kes, working_days_per_month, working_days_of_week, document_expiry_alert_days, inactivity_timeout_minutes")
     .eq("organization_id", profile.organization_id)
     .single();
 
@@ -72,7 +72,8 @@ export default async function SettingsPage() {
       {settings && (
         <OrganizationSettingsForm
           initial={{
-            lateDeductionRateKesPerHour: settings.late_deduction_rate_kes_per_hour,
+            lateFirstBlockMinutes: settings.late_first_block_minutes,
+            lateFirstBlockAmountKes: Number(settings.late_first_block_amount_kes),
             workingDaysPerMonth: settings.working_days_per_month,
             workingDaysOfWeek: settings.working_days_of_week,
             documentExpiryAlertDays: settings.document_expiry_alert_days,

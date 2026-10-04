@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 import { isValidPeriod } from "@/lib/payroll/period";
+import { validateLatenessSettings } from "./lateness-settings";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -50,9 +51,12 @@ export async function updateEmployeeSalary(
   return { ok: true };
 }
 
-/** The Admin-configurable rate/working-days/document-expiry/inactivity-timeout knobs behind FR-PAY-02/04, FR-DOC-04, and FR-AUTH-05 (Phase 15). */
+/** The Admin-configurable lateness-rule/working-days/document-expiry/inactivity-timeout knobs behind FR-LAT-01, FR-PAY-04, FR-DOC-04, and FR-AUTH-05 (Phase 15, 28B). */
 export async function updateOrganizationSettings(input: {
-  lateDeductionRateKesPerHour: number;
+  /** Phase 28B: length of the flat first lateness block, in minutes (1–480). */
+  lateFirstBlockMinutes: number;
+  /** Phase 28B: flat KES charged for 1..block minutes late. The per-minute rate is derived, never stored. */
+  lateFirstBlockAmountKes: number;
   workingDaysPerMonth: number;
   workingDaysOfWeek: number[];
   documentExpiryAlertDays: number;
@@ -61,6 +65,11 @@ export async function updateOrganizationSettings(input: {
   const requester = await requireProfile();
   requireRole(requester, ["org_admin", "hr_admin", "super_admin"]);
 
+  const latenessError = validateLatenessSettings({
+    blockMinutes: input.lateFirstBlockMinutes,
+    blockAmountKes: input.lateFirstBlockAmountKes,
+  });
+  if (latenessError) return { ok: false, error: latenessError };
   if (input.workingDaysOfWeek.length === 0) {
     return { ok: false, error: "Select at least one working day." };
   }
@@ -78,7 +87,8 @@ export async function updateOrganizationSettings(input: {
   const { error } = await supabase
     .from("organization_settings")
     .update({
-      late_deduction_rate_kes_per_hour: input.lateDeductionRateKesPerHour,
+      late_first_block_minutes: input.lateFirstBlockMinutes,
+      late_first_block_amount_kes: input.lateFirstBlockAmountKes,
       working_days_per_month: input.workingDaysPerMonth,
       working_days_of_week: input.workingDaysOfWeek,
       document_expiry_alert_days: input.documentExpiryAlertDays,

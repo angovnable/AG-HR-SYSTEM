@@ -50,6 +50,9 @@ type SnapshotDeductionLine = {
   amount: number | string;
   reason: string | null;
   hours_late?: number | null;
+  /** Added to snapshot lines by 0029; absent on periods closed earlier. */
+  late_minutes?: number | null;
+  converted_from_lateness?: boolean | null;
 };
 
 type SnapshotBonusLine = {
@@ -107,6 +110,8 @@ export async function loadPayslip(
       amount: Number(l.amount),
       hours_late: l.hours_late ?? null,
       adjustment_reason: l.reason,
+      late_minutes: l.late_minutes ?? null,
+      converted_from_lateness: l.converted_from_lateness ?? false,
     }));
     const bonuses: RawBonus[] = ((entry.bonus_lines ?? []) as SnapshotBonusLine[]).map((b) => ({
       category: b.category,
@@ -132,7 +137,7 @@ export async function loadPayslip(
   const [{ data: deductionRows }, { data: bonusRows }] = await Promise.all([
     supabase
       .from("deductions")
-      .select("work_date, deduction_type, amount, hours_late, adjustment_reason, is_reversed")
+      .select("work_date, deduction_type, amount, hours_late, adjustment_reason, is_reversed, late_minutes, converted_from_lateness")
       .eq("employee_id", employee.id)
       .gte("work_date", start)
       .lte("work_date", end)
@@ -161,6 +166,8 @@ export async function loadPayslip(
           amount: Number(d.amount),
           hours_late: d.hours_late,
           adjustment_reason: d.adjustment_reason,
+          late_minutes: d.late_minutes,
+          converted_from_lateness: d.converted_from_lateness,
         })),
       bonuses: liveBonuses
         .filter((b) => !b.is_reversed)
