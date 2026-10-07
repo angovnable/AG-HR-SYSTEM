@@ -27,6 +27,8 @@ export type LeaveBalance = {
   adjustments: number;
   approved: number;
   pending: number;
+  /** Phase 29: company-closure days charged to this balance (Annual only; 0 otherwise). */
+  closureDays: number;
   /** null for an unlimited type. */
   remaining: number | null;
 };
@@ -57,6 +59,7 @@ export async function loadLeaveBalances(
     adjustments: Number(r.adjustments),
     approved: Number(r.approved),
     pending: Number(r.pending),
+    closureDays: Number(r.closure_days ?? 0),
     remaining: r.remaining == null ? null : Number(r.remaining),
   }));
 }

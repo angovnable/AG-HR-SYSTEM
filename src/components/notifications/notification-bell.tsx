@@ -34,6 +34,7 @@ const TYPE_ICON: Record<NotificationType, string> = {
   pay_summary: "🧾",
   payslip_ready: "📄",
   lateness_deduction_admin: "⏰",
+  company_closure: "🏢",
 };
 
 /** The bell fetches more than it once did because same-day lateness items are collapsed into groups. */

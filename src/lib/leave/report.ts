@@ -47,6 +47,7 @@ export async function loadLeaveBalanceRows(
         adjustments: b.adjustments,
         approved: b.approved,
         pending: b.pending,
+        closureDays: b.closureDays,
         remaining: b.remaining,
       }),
     )

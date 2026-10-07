@@ -20,10 +20,13 @@ export function LeaveRequestForm({
   leaveTypes,
   workingDaysOfWeek,
   balances,
+  closureDates = [],
 }: {
   leaveTypes: { id: string; name: string }[];
   workingDaysOfWeek: number[];
   balances: FormBalance[];
+  /** Phase 29: dates already charged to this employee as company-closure days (not counted again as leave). */
+  closureDates?: string[];
 }) {
   const router = useRouter();
   const [leaveTypeId, setLeaveTypeId] = useState(leaveTypes[0]?.id ?? "");
@@ -35,7 +38,7 @@ export function LeaveRequestForm({
 
   // Working days per calendar year: a request spanning year-end is split
   // across both years, exactly as the database counts it.
-  const needByYear = workingDaysByYear(startDate, endDate, workingDaysOfWeek);
+  const needByYear = workingDaysByYear(startDate, endDate, workingDaysOfWeek, new Set(closureDates));
   const previewDays = needByYear.size > 0 ? [...needByYear.values()].reduce((a, b) => a + b, 0) : null;
   const remainingByYear = new Map<number, number | null>(
     balances.filter((b) => b.leaveTypeId === leaveTypeId).map((b) => [b.year, b.remaining]),

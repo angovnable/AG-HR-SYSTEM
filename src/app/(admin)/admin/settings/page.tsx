@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MapPin, ScrollText } from "lucide-react";
+import { CalendarOff, MapPin, ScrollText } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 import { OrganizationSettingsForm } from "@/components/admin/organization-settings-form";
@@ -11,6 +11,7 @@ import { MfaSecurityCard } from "@/components/admin/mfa-security-card";
 import { BrandingForm } from "@/components/admin/branding-form";
 import { getOrganizationBranding } from "@/lib/branding/queries";
 import { compareLeaveTypes } from "@/lib/leave/balance";
+import { nairobiToday } from "@/lib/payroll/period";
 import { Card } from "@/components/ui/card";
 
 export default async function SettingsPage() {
@@ -87,7 +88,7 @@ export default async function SettingsPage() {
 
       <LeaveTypesManager leaveTypes={leaveTypes} />
 
-      <HolidaysManager holidays={holidays ?? []} />
+      <HolidaysManager holidays={holidays ?? []} currentYear={Number(nairobiToday().slice(0, 4))} />
 
       <Card className="space-y-2">
         <p className="text-sm font-medium">Related configuration</p>
@@ -97,6 +98,13 @@ export default async function SettingsPage() {
         >
           <MapPin size={14} />
           Work locations — start time, grace period, geofence radius
+        </Link>
+        <Link
+          href="/admin/closures"
+          className="flex items-center gap-2 text-sm text-primary underline"
+        >
+          <CalendarOff size={14} />
+          Company closures — shutdown days charged to annual leave
         </Link>
         <Link
           href="/admin/documents"

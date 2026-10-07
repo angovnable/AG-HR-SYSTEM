@@ -34,6 +34,17 @@ export default async function AdminLeavePage() {
       ? supabase.from("organization_settings").select("organization_id, working_days_of_week").in("organization_id", orgIds)
       : Promise.resolve({ data: [] as { organization_id: string; working_days_of_week: number[] }[] }),
   ]);
+  // Phase 29: closure dates already charged to each employee are not counted again as leave days.
+  const closureByEmployee = new Map<string, Set<string>>();
+  if (pendingRows.length > 0) {
+    const starts = pendingRows.map((r) => r.start_date).sort();
+    const ends = pendingRows.map((r) => r.end_date).sort();
+    const { data: charged } = await supabase.rpc("closure_charge_dates", { p_from: starts[0], p_to: ends[ends.length - 1] });
+    for (const c of charged ?? []) {
+      if (!closureByEmployee.has(c.employee_id)) closureByEmployee.set(c.employee_id, new Set());
+      closureByEmployee.get(c.employee_id)?.add(c.charge_date);
+    }
+  }
   const remainingIndex = new Map<string, number | null>();
   for (const [year, balances] of balancesByYear) {
     for (const b of balances) remainingIndex.set(`${b.employeeId}|${b.leaveTypeId}|${year}`, b.remaining);
@@ -41,7 +52,12 @@ export default async function AdminLeavePage() {
   const workingDays = new Map((orgSettings ?? []).map((o) => [o.organization_id, o.working_days_of_week]));
 
   const pending: PendingLeaveRequest[] = pendingRows.map((r) => {
-    const needByYear = workingDaysByYear(r.start_date, r.end_date, workingDays.get(r.organization_id) ?? [1, 2, 3, 4, 5, 6]);
+    const needByYear = workingDaysByYear(
+      r.start_date,
+      r.end_date,
+      workingDays.get(r.organization_id) ?? [1, 2, 3, 4, 5, 6],
+      closureByEmployee.get(r.employee_id),
+    );
     const remainingByYear = new Map<number, number | null>();
     for (const year of needByYear.keys()) {
       const key = `${r.employee_id}|${r.leave_type_id}|${year}`;

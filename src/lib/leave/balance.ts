@@ -8,9 +8,11 @@ import { countWorkingDaysInRange } from "./working-days";
  *
  * ONE definition, used everywhere:
  *
- *     remaining = allowance + adjustments - approved - pending
+ *     remaining = allowance + adjustments - approved - pending - closure days
  *
  * Pending counts so two simultaneous requests cannot together exceed the limit.
+ * Closure days (Phase 29, 0030) are the working days the company was closed,
+ * charged to ANNUAL leave only; they are 0 for every other type.
  */
 
 /** A balance at or below this many days (but not over) is highlighted as low. */
@@ -22,16 +24,22 @@ export type BalanceFigures = {
   approved: number;
   pending: number;
   isUnlimited: boolean;
+  /** Phase 29: company-closure days charged to this (Annual) balance. Defaults to 0. */
+  closureDays?: number;
 };
 
 export type BalanceStatus = "unlimited" | "over" | "low" | "ok";
 
-/** remaining = allowance + adjustments - approved - pending; null for an unlimited type. */
+/** remaining = allowance + adjustments - approved - pending - closure days; null for an unlimited type. */
 export function computeRemaining(b: BalanceFigures): number | null {
   if (b.isUnlimited) return null;
   // Halves only ever appear in tenths, so work in integer tenths to avoid float drift.
   const tenths =
-    Math.round(b.allowance * 10) + Math.round(b.adjustments * 10) - Math.round(b.approved * 10) - Math.round(b.pending * 10);
+    Math.round(b.allowance * 10) +
+    Math.round(b.adjustments * 10) -
+    Math.round(b.approved * 10) -
+    Math.round(b.pending * 10) -
+    Math.round((b.closureDays ?? 0) * 10);
   return tenths / 10;
 }
 
@@ -75,8 +83,17 @@ export function prorateAllowance(entitlement: number, startDate: string | null, 
 /**
  * Working days of [start, end] falling in each calendar year it touches —
  * the year-end split (a 29 Dec–3 Jan request is counted in BOTH years).
+ *
+ * `excludeDates` (Phase 29): dates already charged as company-closure days for
+ * this employee (closure_charge_dates() in 0030). They are not counted a
+ * second time as leave, exactly as leave_days_in_year() does in the database.
  */
-export function workingDaysByYear(start: string, end: string, workingDaysOfWeek: number[]): Map<number, number> {
+export function workingDaysByYear(
+  start: string,
+  end: string,
+  workingDaysOfWeek: number[],
+  excludeDates?: ReadonlySet<string>,
+): Map<number, number> {
   const result = new Map<number, number>();
   if (!start || !end || end < start) return result;
   const firstYear = Number(start.slice(0, 4));
@@ -84,7 +101,14 @@ export function workingDaysByYear(start: string, end: string, workingDaysOfWeek:
   for (let year = firstYear; year <= lastYear; year += 1) {
     const from = start > `${year}-01-01` ? start : `${year}-01-01`;
     const to = end < `${year}-12-31` ? end : `${year}-12-31`;
-    result.set(year, countWorkingDaysInRange(from, to, workingDaysOfWeek));
+    let days = countWorkingDaysInRange(from, to, workingDaysOfWeek);
+    if (excludeDates && excludeDates.size > 0) {
+      for (const date of excludeDates) {
+        // closure dates are working days by construction, so they were inside the count
+        if (date >= from && date <= to) days -= 1;
+      }
+    }
+    result.set(year, Math.max(days, 0));
   }
   return result;
 }
@@ -180,6 +204,8 @@ export type BalanceRow = {
   adjustments: number;
   approved: number;
   pending: number;
+  /** Phase 29: company-closure days charged to this balance (Annual only). */
+  closureDays: number;
   remaining: number | null;
 };
 
@@ -211,6 +237,7 @@ export function leaveBalancesCsv(year: number, rows: readonly BalanceRow[]): str
     "Adjustments",
     "Used",
     "Pending",
+    "Company closure",
     "Remaining",
     "Status",
   ];
@@ -224,8 +251,29 @@ export function leaveBalancesCsv(year: number, rows: readonly BalanceRow[]): str
     formatDays(r.adjustments),
     formatDays(r.approved),
     formatDays(r.pending),
+    formatDays(r.closureDays),
     r.remaining === null ? "No limit" : formatDays(r.remaining),
     STATUS_LABEL[balanceStatus(r.remaining)],
   ]);
   return [header, ...lines].map((line) => line.map(csvEscape).join(",")).join("\n");
+}
+
+/**
+ * Phase 29 (FR-CLS-07) — an employee whose ANNUAL balance went below zero
+ * because of a company closure, and so needs an administrator's adjustment
+ * (the Phase 25 guard blocks their further Annual requests until then).
+ */
+export type ClosureShortfall = { employeeId: string; employeeName: string; department: string; shortBy: number; closureDays: number };
+
+export function closureShortfalls(rows: readonly BalanceRow[]): ClosureShortfall[] {
+  return rows
+    .filter((r) => r.closureDays > 0 && r.remaining !== null && r.remaining < 0)
+    .map((r) => ({
+      employeeId: r.employeeId,
+      employeeName: r.employeeName,
+      department: r.department,
+      shortBy: Math.round(-(r.remaining as number) * 10) / 10,
+      closureDays: r.closureDays,
+    }))
+    .sort((a, b) => b.shortBy - a.shortBy || a.employeeName.localeCompare(b.employeeName));
 }

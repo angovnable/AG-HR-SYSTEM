@@ -5,6 +5,7 @@ import {
   approvalPreview,
   balanceStatus,
   compareLeaveTypes,
+  closureShortfalls,
   computeRemaining,
   daysInYear,
   firstShortfall,
@@ -142,7 +143,8 @@ describe("leaveBalancesCsv", () => {
         adjustments: 2,
         approved: 10,
         pending: 1.5,
-        remaining: 11.5,
+        closureDays: 6,
+        remaining: 5.5,
       },
       {
         employeeId: "2",
@@ -156,13 +158,14 @@ describe("leaveBalancesCsv", () => {
         adjustments: 0,
         approved: 5,
         pending: 0,
+        closureDays: 0,
         remaining: null,
       },
     ]);
     const lines = csv.split("\n");
-    expect(lines[0]).toBe("Year,Employee,Department,Leave type,Allowance,Override,Adjustments,Used,Pending,Remaining,Status");
-    expect(lines[1]).toBe('2026,"Mwangi, Jane",Sales,Annual,21,No,2,10,1.5,11.5,OK');
-    expect(lines[2]).toBe("2026,Otieno,Unassigned,Unpaid,No limit,No,0,5,0,No limit,No limit");
+    expect(lines[0]).toBe("Year,Employee,Department,Leave type,Allowance,Override,Adjustments,Used,Pending,Company closure,Remaining,Status");
+    expect(lines[1]).toBe('2026,"Mwangi, Jane",Sales,Annual,21,No,2,10,1.5,6,5.5,OK');
+    expect(lines[2]).toBe("2026,Otieno,Unassigned,Unpaid,No limit,No,0,5,0,0,No limit,No limit");
   });
 });
 
@@ -208,6 +211,84 @@ describe("approvalPreview", () => {
   it("does not drift on half days", () => {
     expect(approvalPreview(new Map([[2026, 0.5]]), new Map<number, number | null>([[2026, 10.1]]))).toEqual([
       { year: 2026, needed: 0.5, before: 10.6, after: 10.1 },
+    ]);
+  });
+});
+
+describe("company closure days (Phase 29)", () => {
+  it("are subtracted from the balance: 21 - 6 closure = 15", () => {
+    expect(computeRemaining({ allowance: 21, adjustments: 0, approved: 0, pending: 0, closureDays: 6, isUnlimited: false })).toBe(15);
+  });
+
+  it("combine with approved and pending days", () => {
+    expect(computeRemaining({ allowance: 21, adjustments: 2, approved: 5, pending: 1.5, closureDays: 6, isUnlimited: false })).toBe(10.5);
+  });
+
+  it("default to zero, so existing callers are unchanged", () => {
+    expect(computeRemaining({ allowance: 21, adjustments: 0, approved: 1, pending: 0, isUnlimited: false })).toBe(20);
+  });
+
+  it("can take a balance below zero (a shortfall the admin adjusts)", () => {
+    expect(computeRemaining({ allowance: 0, adjustments: 0, approved: 0, pending: 0, closureDays: 3, isUnlimited: false })).toBe(-3);
+  });
+
+  it("an unlimited type has no balance even with closure days", () => {
+    expect(computeRemaining({ allowance: 0, adjustments: 0, approved: 0, pending: 0, closureDays: 3, isUnlimited: true })).toBeNull();
+  });
+});
+
+describe("workingDaysByYear with closure dates excluded (Phase 29)", () => {
+  const MON_SAT = [1, 2, 3, 4, 5, 6];
+
+  it("does not count a closure date a second time as leave", () => {
+    // 22-24 Dec 2025 is Mon-Wed: 3 working days, 2 of them closure days.
+    const closure = new Set(["2025-12-23", "2025-12-24"]);
+    expect(workingDaysByYear("2025-12-22", "2025-12-24", MON_SAT, closure).get(2025)).toBe(1);
+    expect(workingDaysByYear("2025-12-22", "2025-12-24", MON_SAT).get(2025)).toBe(3);
+  });
+
+  it("splits by year and only subtracts dates inside each year's slice", () => {
+    const closure = new Set(["2025-12-31", "2026-01-02"]);
+    const byYear = workingDaysByYear("2025-12-30", "2026-01-03", MON_SAT, closure);
+    // 30, 31 Dec -> 2 minus 1; 1, 2, 3 Jan (Thu, Fri, Sat) -> 3 minus 1
+    expect(byYear.get(2025)).toBe(1);
+    expect(byYear.get(2026)).toBe(2);
+  });
+
+  it("never goes below zero", () => {
+    expect(workingDaysByYear("2026-03-04", "2026-03-04", MON_SAT, new Set(["2026-03-04", "2026-03-04"])).get(2026)).toBe(0);
+  });
+});
+
+describe("closureShortfalls", () => {
+  const row = (over: Partial<Parameters<typeof closureShortfalls>[0][number]>) => ({
+    employeeId: "1",
+    employeeName: "A",
+    department: "Sales",
+    leaveTypeId: "t",
+    leaveTypeName: "Annual",
+    isUnlimited: false,
+    allowance: 21,
+    override: false,
+    adjustments: 0,
+    approved: 0,
+    pending: 0,
+    closureDays: 6,
+    remaining: 15,
+    ...over,
+  });
+
+  it("lists only people pushed below zero by closure days, worst first", () => {
+    const list = closureShortfalls([
+      row({ employeeId: "1", employeeName: "Fine", remaining: 15 }),
+      row({ employeeId: "2", employeeName: "Short", remaining: -3 }),
+      row({ employeeId: "3", employeeName: "Shorter", remaining: -4.5 }),
+      row({ employeeId: "4", employeeName: "Over, but no closure", closureDays: 0, remaining: -2 }),
+      row({ employeeId: "5", employeeName: "Unlimited", isUnlimited: true, remaining: null }),
+    ]);
+    expect(list.map((r) => [r.employeeName, r.shortBy])).toEqual([
+      ["Shorter", 4.5],
+      ["Short", 3],
     ]);
   });
 });

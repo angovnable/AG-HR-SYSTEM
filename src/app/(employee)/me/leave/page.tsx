@@ -41,6 +41,26 @@ export default async function EmployeeLeavePage() {
     .filter((b) => b.typeActive)
     .map((b) => ({ leaveTypeId: b.leaveTypeId, year: b.year, remaining: b.remaining }));
 
+  // Phase 29: the dates charged to this employee as company-closure days. They explain the
+  // "Company closure" line, and are not counted a second time in the request form's preview.
+  const [{ data: chargeRows }, { data: closureRows }, { data: exemptRows }] = await Promise.all([
+    supabase.rpc("closure_charge_dates", {
+      p_from: `${currentYear - 1}-01-01`,
+      p_to: `${currentYear + 1}-12-31`,
+      p_employee: profile.id,
+    }),
+    supabase
+      .from("company_closures")
+      .select("id, name, start_date, end_date")
+      .gte("end_date", `${currentYear}-01-01`)
+      .order("start_date"),
+    supabase.from("closure_exemptions").select("closure_id").eq("employee_id", profile.id),
+  ]);
+  const closureDates = new Set((chargeRows ?? []).map((r) => r.charge_date));
+  const chargedByClosure = new Map<string, number>();
+  for (const r of chargeRows ?? []) chargedByClosure.set(r.closure_id, (chargedByClosure.get(r.closure_id) ?? 0) + 1);
+  const exemptFrom = new Set((exemptRows ?? []).map((r) => r.closure_id));
+
   const { data: myRequests } = await supabase
     .from("leave_requests")
     .select("id, start_date, end_date, reason, status, admin_comment, days_requested, leave_types(name)")
@@ -87,6 +107,11 @@ export default async function EmployeeLeavePage() {
                   <p className="mt-1 text-xs text-muted">
                     {formatDays(b.approved)} used of {formatDays(total)} days
                   </p>
+                  {b.closureDays > 0 && (
+                    <p className="text-xs text-muted">
+                      Company closure: {formatDays(b.closureDays)} day{b.closureDays === 1 ? "" : "s"}
+                    </p>
+                  )}
                 </>
               )}
             </Card>
@@ -101,7 +126,33 @@ export default async function EmployeeLeavePage() {
         leaveTypes={balances.map((b) => ({ id: b.leaveTypeId, name: b.leaveTypeName }))}
         workingDaysOfWeek={settings?.working_days_of_week ?? [1, 2, 3, 4, 5, 6]}
         balances={formBalances}
+        closureDates={[...closureDates]}
       />
+
+      {(closureRows ?? []).length > 0 && (
+        <div>
+          <p className="mb-2 text-sm font-medium">Company closures</p>
+          <div className="space-y-2">
+            {(closureRows ?? []).map((c) => {
+              const charged = chargedByClosure.get(c.id) ?? 0;
+              return (
+                <Card key={c.id} className="space-y-0.5">
+                  <p className="text-sm font-medium">{c.name}</p>
+                  <p className="text-xs text-muted">
+                    {c.start_date} to {c.end_date}
+                    {" · "}
+                    {exemptFrom.has(c.id)
+                      ? "you are working through this closure, so no leave is charged"
+                      : charged > 0
+                        ? `${formatDays(charged)} working day${charged === 1 ? "" : "s"} charged to your annual leave`
+                        : "no annual leave charged"}
+                  </p>
+                </Card>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div>
         <p className="mb-2 text-sm font-medium">Your requests</p>

@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { LeaveBalanceAdjuster } from "@/components/admin/leave-balance-adjuster";
 import { nairobiToday } from "@/lib/payroll/period";
 import { loadLeaveBalanceRows } from "@/lib/leave/report";
-import { balanceStatus, balanceStatusLabel, formatDays, type BalanceStatus } from "@/lib/leave/balance";
+import { balanceStatus, balanceStatusLabel, closureShortfalls, formatDays, type BalanceStatus } from "@/lib/leave/balance";
 
 const STATUS_CLASS: Record<BalanceStatus, string> = {
   unlimited: "text-muted",
@@ -41,6 +41,8 @@ export default async function LeaveBalancesPage({
   const exportHref = `/api/leave-balances/export?year=${year}${department ? `&department=${encodeURIComponent(department)}` : ""}`;
   const overCount = rows.filter((r) => balanceStatus(r.remaining) === "over").length;
   const lowCount = rows.filter((r) => balanceStatus(r.remaining) === "low").length;
+  // Phase 29: people a company closure pushed below zero; the admin resolves each with an adjustment.
+  const shortfalls = closureShortfalls(rows);
 
   return (
     <div className="space-y-6">
@@ -51,7 +53,7 @@ export default async function LeaveBalancesPage({
           </Link>
           <h1 className="text-2xl font-semibold">Leave balances</h1>
           <p className="text-sm text-muted">
-            {year} · remaining = allowance + adjustments − used − pending
+            {year} · remaining = allowance + adjustments − used − pending − company closure days
           </p>
         </div>
         <form method="get" className="flex flex-wrap items-center gap-2">
@@ -109,6 +111,29 @@ export default async function LeaveBalancesPage({
         </div>
       )}
 
+      {shortfalls.length > 0 && (
+        <Card className="space-y-2 border-status-amber">
+          <p className="text-sm font-medium">Needs attention: company closure left these balances negative</p>
+          <p className="text-xs text-muted">
+            Until an adjustment is added (with a reason) these employees can&apos;t submit annual leave requests. Use
+            Adjust on the Annual row below.
+          </p>
+          <ul className="space-y-1 text-sm">
+            {shortfalls.map((r) => (
+              <li key={r.employeeId} className="flex flex-wrap justify-between gap-2">
+                <span>
+                  {r.employeeName} <span className="text-xs text-muted">· {r.department}</span>
+                </span>
+                <span className="tabular-nums text-status-red">
+                  short by {formatDays(r.shortBy)} day{r.shortBy === 1 ? "" : "s"}
+                  <span className="text-xs text-muted"> ({formatDays(r.closureDays)} closure days)</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       <Card className="overflow-hidden p-0">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -121,6 +146,7 @@ export default async function LeaveBalancesPage({
                 <th className="px-4 py-3 text-right font-medium">Adjust.</th>
                 <th className="px-4 py-3 text-right font-medium">Used</th>
                 <th className="px-4 py-3 text-right font-medium">Pending</th>
+                <th className="px-4 py-3 text-right font-medium">Closure</th>
                 <th className="px-4 py-3 text-right font-medium">Remaining</th>
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium">
@@ -143,6 +169,7 @@ export default async function LeaveBalancesPage({
                     <td className="px-4 py-3 text-right tabular-nums">{formatDays(r.adjustments)}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{formatDays(r.approved)}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{formatDays(r.pending)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{r.closureDays > 0 ? formatDays(r.closureDays) : "—"}</td>
                     <td className="px-4 py-3 text-right font-medium tabular-nums">
                       {r.remaining === null ? "No limit" : formatDays(r.remaining)}
                     </td>
@@ -167,7 +194,7 @@ export default async function LeaveBalancesPage({
               })}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={10} className="px-4 py-8 text-center text-muted">
+                  <td colSpan={11} className="px-4 py-8 text-center text-muted">
                     No leave balances to show for this selection.
                   </td>
                 </tr>

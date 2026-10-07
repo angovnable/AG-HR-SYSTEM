@@ -42,7 +42,8 @@
  *                      'bonus_reversed', 'deduction_reversed', 'pay_summary',
  *                      and by 0025_bulk_payslip_runs.sql to add 'payslip_ready',
  *                      and by 0028_scaled_lateness_deduction.sql to add
- *                      'lateness_deduction_admin'
+ *                      'lateness_deduction_admin', and by
+ *                      0030_company_closures.sql to add 'company_closure'
  *   PayPeriodStatus  - pay_periods.status             - 0021_pay_periods.sql
  *   EmploymentType   - profiles.employment_type      - 0011_org_structure.sql
  *   DocumentType     - employee_documents.document_type - 0012_document_management.sql
@@ -86,7 +87,8 @@ export type NotificationType =
   | "deduction_reversed"
   | "pay_summary"
   | "payslip_ready"
-  | "lateness_deduction_admin";
+  | "lateness_deduction_admin"
+  | "company_closure";
 
 export type PayPeriodStatus = "open" | "closed";
 

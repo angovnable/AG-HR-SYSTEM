@@ -1874,6 +1874,97 @@ export type Database = {
           },
         ]
       }
+      company_closures: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          end_date: string
+          id: string
+          name: string
+          organization_id: string
+          start_date: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          end_date: string
+          id?: string
+          name: string
+          organization_id: string
+          start_date: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          end_date?: string
+          id?: string
+          name?: string
+          organization_id?: string
+          start_date?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_closures_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_closures_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      closure_exemptions: {
+        Row: {
+          closure_id: string
+          created_at: string
+          employee_id: string
+          organization_id: string
+        }
+        Insert: {
+          closure_id: string
+          created_at?: string
+          employee_id: string
+          organization_id: string
+        }
+        Update: {
+          closure_id?: string
+          created_at?: string
+          employee_id?: string
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "closure_exemptions_closure_id_fkey"
+            columns: ["closure_id"]
+            isOneToOne: false
+            referencedRelation: "company_closures"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "closure_exemptions_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "closure_exemptions_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       public_holidays: {
         Row: {
           created_at: string
@@ -2240,8 +2331,22 @@ export type Database = {
           pending: number
           remaining: number | null
           leave_type_key: string | null
+          closure_days: number
         }[]
       }
+      closure_charge_dates: {
+        Args: { p_from: string; p_to: string; p_employee?: string }
+        Returns: { employee_id: string; closure_id: string; charge_date: string }[]
+      }
+      create_company_closure: {
+        Args: { p_name: string; p_start: string; p_end: string; p_exempt?: string[]; p_reason?: string | null }
+        Returns: Json
+      }
+      update_company_closure: {
+        Args: { p_closure: string; p_name: string; p_start: string; p_end: string; p_exempt?: string[]; p_reason?: string | null }
+        Returns: Json
+      }
+      delete_company_closure: { Args: { p_closure: string; p_reason?: string | null }; Returns: Json }
       set_leave_allowance: {
         Args: { p_employee: string; p_leave_type: string; p_year: number; p_days: number; p_note: string }
         Returns: string
