@@ -186,6 +186,17 @@ export function PayslipView({
               </p>
             </Line>
           ))}
+          {model.overtime && (
+            <Line label={model.overtime.label} amount={formatKes(model.overtime.amount)} note={model.overtime.dateText}>
+              <p>
+                Time worked past your site&apos;s overtime start time, approved by an administrator and paid at a flat
+                hourly rate, to the nearest shilling.
+              </p>
+              {model.overtime.count > 1 && (
+                <p className="mt-1">Dates: {model.overtime.dates.map(formatShortDate).join(", ")}</p>
+              )}
+            </Line>
+          )}
           <Total label="Total earnings" amount={formatKes(model.earnings)} />
         </Section>
 

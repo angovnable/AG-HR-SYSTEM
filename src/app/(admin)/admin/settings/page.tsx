@@ -54,7 +54,12 @@ export default async function SettingsPage() {
             Work Locations
           </Link>{" "}
           rather than being duplicated here, since a single organization can
-          have more than one site with different hours.
+          have more than one site with different hours. The overtime rate and
+          daily maximum live on{" "}
+          <Link href="/admin/overtime" className="text-primary underline">
+            Overtime
+          </Link>
+          , next to the records they pay.
         </p>
       </div>
 

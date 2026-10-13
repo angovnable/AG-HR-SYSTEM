@@ -1363,10 +1363,13 @@ export type Database = {
           lines: Json
           net_pay: number | null
           organization_id: string
+          overtime_count: number
+          overtime_lines: Json
           pay_period_id: string
           period: string
           total_bonuses: number
           total_deductions: number
+          total_overtime: number
         }
         Insert: {
           base_salary?: number | null
@@ -1379,10 +1382,13 @@ export type Database = {
           lines?: Json
           net_pay?: number | null
           organization_id: string
+          overtime_count?: number
+          overtime_lines?: Json
           pay_period_id: string
           period: string
           total_bonuses?: number
           total_deductions?: number
+          total_overtime?: number
         }
         Update: {
           base_salary?: number | null
@@ -1395,10 +1401,13 @@ export type Database = {
           lines?: Json
           net_pay?: number | null
           organization_id?: string
+          overtime_count?: number
+          overtime_lines?: Json
           pay_period_id?: string
           period?: string
           total_bonuses?: number
           total_deductions?: number
+          total_overtime?: number
         }
         Relationships: []
       }
@@ -1507,6 +1516,8 @@ export type Database = {
           late_first_block_minutes: number
           late_first_block_amount_kes: number
           organization_id: string
+          overtime_max_hours_per_day: number
+          overtime_rate_per_hour_kes: number
           performance_review_cycle: string
           updated_at: string
           working_days_of_week: number[]
@@ -1520,6 +1531,8 @@ export type Database = {
           late_first_block_minutes?: number
           late_first_block_amount_kes?: number
           organization_id: string
+          overtime_max_hours_per_day?: number
+          overtime_rate_per_hour_kes?: number
           performance_review_cycle?: string
           updated_at?: string
           working_days_of_week?: number[]
@@ -1533,6 +1546,8 @@ export type Database = {
           late_first_block_minutes?: number
           late_first_block_amount_kes?: number
           organization_id?: string
+          overtime_max_hours_per_day?: number
+          overtime_rate_per_hour_kes?: number
           performance_review_cycle?: string
           updated_at?: string
           working_days_of_week?: number[]
@@ -1965,6 +1980,129 @@ export type Database = {
           },
         ]
       }
+      overtime_records: {
+        Row: {
+          amount: number | null
+          capped: boolean
+          corrected_end_at: string | null
+          counted_from: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_reason: string | null
+          employee_id: string
+          ended_at: string | null
+          id: string
+          is_reversed: boolean
+          minutes_worked: number | null
+          no_clock_out: boolean
+          organization_id: string
+          overtime_start_at: string
+          paid_minutes: number | null
+          pay_period: string | null
+          rate_per_hour: number | null
+          reversed_at: string | null
+          reversed_by: string | null
+          reversed_reason: string | null
+          status: string
+          updated_at: string
+          work_date: string
+          work_location_id: string
+        }
+        Insert: {
+          amount?: number | null
+          capped?: boolean
+          corrected_end_at?: string | null
+          counted_from: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_reason?: string | null
+          employee_id: string
+          ended_at?: string | null
+          id?: string
+          is_reversed?: boolean
+          minutes_worked?: number | null
+          no_clock_out?: boolean
+          organization_id: string
+          overtime_start_at: string
+          paid_minutes?: number | null
+          pay_period?: string | null
+          rate_per_hour?: number | null
+          reversed_at?: string | null
+          reversed_by?: string | null
+          reversed_reason?: string | null
+          status?: string
+          updated_at?: string
+          work_date: string
+          work_location_id: string
+        }
+        Update: {
+          amount?: number | null
+          capped?: boolean
+          corrected_end_at?: string | null
+          counted_from?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_reason?: string | null
+          employee_id?: string
+          ended_at?: string | null
+          id?: string
+          is_reversed?: boolean
+          minutes_worked?: number | null
+          no_clock_out?: boolean
+          organization_id?: string
+          overtime_start_at?: string
+          paid_minutes?: number | null
+          pay_period?: string | null
+          rate_per_hour?: number | null
+          reversed_at?: string | null
+          reversed_by?: string | null
+          reversed_reason?: string | null
+          status?: string
+          updated_at?: string
+          work_date?: string
+          work_location_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "overtime_records_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "overtime_records_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "overtime_records_work_location_id_fkey"
+            columns: ["work_location_id"]
+            isOneToOne: false
+            referencedRelation: "work_locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "overtime_records_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "overtime_records_reversed_by_fkey"
+            columns: ["reversed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       public_holidays: {
         Row: {
           created_at: string
@@ -2253,6 +2391,7 @@ export type Database = {
           longitude: number
           name: string
           organization_id: string
+          overtime_start_time: string | null
           radius_meters: number
           start_time: string
           status: string
@@ -2266,6 +2405,7 @@ export type Database = {
           longitude: number
           name: string
           organization_id: string
+          overtime_start_time?: string | null
           radius_meters?: number
           start_time?: string
           status?: string
@@ -2279,6 +2419,7 @@ export type Database = {
           longitude?: number
           name?: string
           organization_id?: string
+          overtime_start_time?: string | null
           radius_meters?: number
           start_time?: string
           status?: string
@@ -2334,6 +2475,15 @@ export type Database = {
           closure_days: number
         }[]
       }
+      approve_overtime: {
+        Args: { p_record: string; p_end_at?: string | null; p_reason?: string | null }
+        Returns: Json
+      }
+      reject_overtime: { Args: { p_record: string; p_reason: string }; Returns: undefined }
+      reverse_overtime: { Args: { p_record: string; p_reason: string }; Returns: undefined }
+      run_overtime_check: { Args: { p_now?: string; p_org?: string | null }; Returns: Json }
+      update_overtime_settings: { Args: { p_rate: number; p_max_hours: number }; Returns: undefined }
+      set_location_overtime_start: { Args: { p_location: string; p_time: string | null }; Returns: undefined }
       closure_charge_dates: {
         Args: { p_from: string; p_to: string; p_employee?: string }
         Returns: { employee_id: string; closure_id: string; charge_date: string }[]

@@ -43,7 +43,10 @@
  *                      and by 0025_bulk_payslip_runs.sql to add 'payslip_ready',
  *                      and by 0028_scaled_lateness_deduction.sql to add
  *                      'lateness_deduction_admin', and by
- *                      0030_company_closures.sql to add 'company_closure'
+ *                      0030_company_closures.sql to add 'company_closure', and by
+ *                      0031_overtime.sql to add 'overtime_pending',
+ *                      'overtime_approved', 'overtime_rejected' and
+ *                      'overtime_reversed'
  *   PayPeriodStatus  - pay_periods.status             - 0021_pay_periods.sql
  *   EmploymentType   - profiles.employment_type      - 0011_org_structure.sql
  *   DocumentType     - employee_documents.document_type - 0012_document_management.sql
@@ -88,7 +91,11 @@ export type NotificationType =
   | "pay_summary"
   | "payslip_ready"
   | "lateness_deduction_admin"
-  | "company_closure";
+  | "company_closure"
+  | "overtime_pending"
+  | "overtime_approved"
+  | "overtime_rejected"
+  | "overtime_reversed";
 
 export type PayPeriodStatus = "open" | "closed";
 

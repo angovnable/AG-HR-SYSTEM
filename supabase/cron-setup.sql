@@ -66,3 +66,20 @@ select cron.schedule(
 );
 
 -- To unschedule: select cron.unschedule('ensure-pay-periods');
+
+-- ---------------------------------------------------------------------
+-- Phase 30 — run_overtime_check() (see 0031_overtime.sql).
+-- Finds employees still clocked in past their site's overtime start time,
+-- opens a record and tells the admins, and completes records when the
+-- employee clocks out. Every 15 minutes; idempotent, so a missed or doubled
+-- run is harmless. (The "cron.schedule" expression is UTC, but "every 15
+-- minutes" has no timezone: the function does all date maths in
+-- Africa/Nairobi itself.) Admins can also press "Check now" on /admin/overtime.
+-- ---------------------------------------------------------------------
+select cron.schedule(
+  'run-overtime-check',
+  '*/15 * * * *',
+  $$select public.run_overtime_check();$$
+);
+
+-- To unschedule: select cron.unschedule('run-overtime-check');

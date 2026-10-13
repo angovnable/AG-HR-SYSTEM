@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { Download, Clock } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
@@ -51,14 +51,16 @@ export default async function PayrollPage({
   const totalsByEmployee = new Map<string, number>();
   const baseByEmployee = new Map<string, number | null>();
   const bonusTotals = new Map<string, number>();
+  const overtimeTotals = new Map<string, number>();
   if (isClosed) {
     const { data: entries } = await supabase
       .from("pay_period_entries")
-      .select("employee_id, base_salary, total_deductions, total_bonuses")
+      .select("employee_id, base_salary, total_deductions, total_bonuses, total_overtime")
       .eq("period", month);
     for (const e of entries ?? []) {
       totalsByEmployee.set(e.employee_id, Number(e.total_deductions));
       bonusTotals.set(e.employee_id, Number(e.total_bonuses));
+      overtimeTotals.set(e.employee_id, Number(e.total_overtime));
       baseByEmployee.set(e.employee_id, e.base_salary);
     }
   } else {
@@ -86,6 +88,27 @@ export default async function PayrollPage({
       bonusTotals.set(b.employee_id, (bonusTotals.get(b.employee_id) ?? 0) + Number(b.amount));
     }
   }
+  // Phase 30: approved overtime pays into the month of its date. A closed month
+  // already took its totals from the snapshot above; an open one sums live.
+  // Records still awaiting a decision are counted so they can't be forgotten
+  // before the month is closed.
+  const { data: overtimeRows } = await supabase
+    .from("overtime_records")
+    .select("employee_id, amount, status, is_reversed")
+    .eq("pay_period", month)
+    .eq("status", "approved");
+  if (!isClosed) {
+    for (const o of overtimeRows ?? []) {
+      if (o.is_reversed) continue;
+      overtimeTotals.set(o.employee_id, (overtimeTotals.get(o.employee_id) ?? 0) + Number(o.amount ?? 0));
+    }
+  }
+  const { count: undecidedOvertime } = await supabase
+    .from("overtime_records")
+    .select("id", { count: "exact", head: true })
+    .in("status", ["open", "pending"])
+    .gte("work_date", start)
+    .lte("work_date", end);
   const nameById = new Map((employees ?? []).map((e) => [e.id, e.full_name]));
 
   // Awards always land in the CURRENT Nairobi month, so only offer the form there.
@@ -153,6 +176,19 @@ export default async function PayrollPage({
         </div>
       </div>
 
+      {(undecidedOvertime ?? 0) > 0 && (
+        <Link
+          href="/admin/overtime"
+          className="flex items-center gap-2 rounded-lg bg-status-amber-bg px-3 py-2 text-sm font-medium text-status-amber"
+        >
+          <Clock size={14} />
+          {undecidedOvertime === 1
+            ? "1 overtime record in this month is still awaiting a decision."
+            : `${undecidedOvertime} overtime records in this month are still awaiting a decision.`}
+          {isClosed ? " This month is closed — reopen it to approve them." : ""}
+        </Link>
+      )}
+
       {canAward ? (
         <AwardBonusForm recipients={recipients} departments={departments} workLocations={workLocations} />
       ) : (
@@ -168,6 +204,7 @@ export default async function PayrollPage({
                 <th className="px-4 py-3 font-medium">Employee</th>
                 <th className="px-4 py-3 font-medium text-right">Base salary</th>
                 <th className="px-4 py-3 font-medium text-right">Bonuses</th>
+                <th className="px-4 py-3 font-medium text-right">Overtime</th>
                 <th className="px-4 py-3 font-medium text-right">Deductions</th>
                 <th className="px-4 py-3 font-medium text-right">Net</th>
                 <th className="px-4 py-3 font-medium" />
@@ -179,6 +216,7 @@ export default async function PayrollPage({
                 const salary = salaryOf(employee);
                 const base = salary ?? 0;
                 const bonuses = bonusTotals.get(employee.id) ?? 0;
+                const overtime = overtimeTotals.get(employee.id) ?? 0;
                 return (
                   <tr key={employee.id} className="border-b border-border last:border-0">
                     <td className="px-4 py-3 font-medium">{employee.full_name}</td>
@@ -188,11 +226,14 @@ export default async function PayrollPage({
                     <td className="px-4 py-3 text-right text-status-green">
                       {bonuses > 0 ? `+KES ${bonuses.toLocaleString()}` : "—"}
                     </td>
+                    <td className="px-4 py-3 text-right text-status-green">
+                      {overtime > 0 ? `+KES ${overtime.toLocaleString()}` : "—"}
+                    </td>
                     <td className="px-4 py-3 text-right text-status-red">
                       {deducted > 0 ? `-KES ${deducted.toLocaleString()}` : "—"}
                     </td>
                     <td className="px-4 py-3 text-right font-medium">
-                      {salary != null ? `KES ${netPay(base, bonuses, deducted).toLocaleString()}` : "—"}
+                      {salary != null ? `KES ${netPay(base, bonuses, deducted, overtime).toLocaleString()}` : "—"}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link
@@ -207,7 +248,7 @@ export default async function PayrollPage({
               })}
               {employees?.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-muted">
+                  <td colSpan={7} className="px-4 py-8 text-center text-muted">
                     No employees yet.
                   </td>
                 </tr>
@@ -224,6 +265,7 @@ export default async function PayrollPage({
           const salary = salaryOf(employee);
                 const base = salary ?? 0;
                 const bonuses = bonusTotals.get(employee.id) ?? 0;
+          const overtime = overtimeTotals.get(employee.id) ?? 0;
           return (
             <Card key={employee.id} className="space-y-3">
               <p className="font-medium">{employee.full_name}</p>
@@ -236,13 +278,17 @@ export default async function PayrollPage({
                 <dd className="text-right text-status-green">
                   {bonuses > 0 ? `+KES ${bonuses.toLocaleString()}` : "—"}
                 </dd>
+                <dt className="text-xs text-muted">Overtime</dt>
+                <dd className="text-right text-status-green">
+                  {overtime > 0 ? `+KES ${overtime.toLocaleString()}` : "—"}
+                </dd>
                 <dt className="text-xs text-muted">Deductions</dt>
                 <dd className="text-right text-status-red">
                   {deducted > 0 ? `-KES ${deducted.toLocaleString()}` : "—"}
                 </dd>
                 <dt className="text-xs text-muted">Net</dt>
                 <dd className="text-right font-medium">
-                  {salary != null ? `KES ${netPay(base, bonuses, deducted).toLocaleString()}` : "—"}
+                  {salary != null ? `KES ${netPay(base, bonuses, deducted, overtime).toLocaleString()}` : "—"}
                 </dd>
               </dl>
               <div className="border-t border-border pt-3 text-right">

@@ -59,7 +59,10 @@ export function totalCost(awards: Award[]): number {
   return awards.reduce((sum, a) => sum + toCents(a.amount), 0) / 100;
 }
 
-/** FR-BON-05: net = base + bonuses − deductions. */
-export function netPay(base: number, bonuses: number, deductions: number): number {
-  return (toCents(base) + toCents(bonuses) - toCents(deductions)) / 100;
+/**
+ * FR-BON-05 / FR-OTM-06: net = base + bonuses + overtime − deductions.
+ * `overtime` is last and optional so every pre-Phase-30 caller is unchanged.
+ */
+export function netPay(base: number, bonuses: number, deductions: number, overtime = 0): number {
+  return (toCents(base) + toCents(bonuses) + toCents(overtime) - toCents(deductions)) / 100;
 }

@@ -35,4 +35,9 @@ describe("money maths", () => {
     expect(netPay(50000, 800, 100)).toBe(50700);
     expect(netPay(30000, 0.1 + 0.2, 0)).toBe(30000.3);
   });
+  it("net = base + bonuses + overtime - deductions (Phase 30); overtime is optional", () => {
+    expect(netPay(26000, 0, 0, 750)).toBe(26750);
+    expect(netPay(26000, 500, 100, 1417)).toBe(27817);
+    expect(netPay(26000, 0.1, 0, 0.2)).toBe(26000.3);
+  });
 });

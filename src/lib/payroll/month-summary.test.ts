@@ -48,4 +48,24 @@ describe("summarizeMonth", () => {
     expect(s.deductionCount).toBe(2);
     expect(s.convertedCount).toBe(1);
   });
+
+  it("adds approved overtime to net and ignores reversed overtime (Phase 30)", () => {
+    const s = summarizeMonth({
+      period: "2026-03",
+      baseSalary: 26000,
+      bonuses: [{ amount: 500 }],
+      overtime: [{ amount: 750 }, { amount: 667 }, { amount: 500, is_reversed: true }],
+      deductions: [{ amount: 100 }],
+    });
+    expect(s.overtime).toBe(1417);
+    expect(s.overtimeCount).toBe(2);
+    expect(s.net).toBe(26000 + 500 + 1417 - 100);
+  });
+
+  it("has no overtime when none is passed (older callers)", () => {
+    const s = summarizeMonth({ period: "2026-03", baseSalary: 26000, bonuses: [], deductions: [] });
+    expect(s.overtime).toBe(0);
+    expect(s.overtimeCount).toBe(0);
+    expect(s.net).toBe(26000);
+  });
 });

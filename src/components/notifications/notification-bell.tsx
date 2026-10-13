@@ -35,6 +35,10 @@ const TYPE_ICON: Record<NotificationType, string> = {
   payslip_ready: "📄",
   lateness_deduction_admin: "⏰",
   company_closure: "🏢",
+  overtime_pending: "🕘",
+  overtime_approved: "⏱️",
+  overtime_rejected: "🚫",
+  overtime_reversed: "↩️",
 };
 
 /** The bell fetches more than it once did because same-day lateness items are collapsed into groups. */

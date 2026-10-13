@@ -5,6 +5,7 @@ import { requireProfile, requireRole } from "@/lib/auth/session";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LocationStatusToggle } from "@/components/admin/location-status-toggle";
+import { LocationOvertimeEditor } from "@/components/admin/location-overtime-editor";
 import type { RowStatus } from "@/lib/types/enums";
 
 export default async function LocationsPage() {
@@ -14,7 +15,7 @@ export default async function LocationsPage() {
   const supabase = await createClient();
   const { data: locations } = await supabase
     .from("work_locations")
-    .select("id, name, latitude, longitude, radius_meters, start_time, grace_period_minutes, status")
+    .select("id, name, latitude, longitude, radius_meters, start_time, grace_period_minutes, overtime_start_time, status")
     .order("name")
     .returns<
       {
@@ -25,6 +26,7 @@ export default async function LocationsPage() {
         radius_meters: number;
         start_time: string;
         grace_period_minutes: number;
+        overtime_start_time: string | null;
         status: RowStatus;
       }[]
     >();
@@ -48,15 +50,19 @@ export default async function LocationsPage() {
 
       <div className="space-y-3">
         {locations?.map((location) => (
-          <Card key={location.id} className="flex items-center justify-between">
-            <div>
-              <p className="font-medium">{location.name}</p>
-              <p className="text-xs text-muted">
-                {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)} · {location.radius_meters}m
-                radius · starts {location.start_time.slice(0, 5)} · {location.grace_period_minutes}min grace
-              </p>
+          <Card key={location.id}>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-medium">{location.name}</p>
+                <p className="text-xs text-muted">
+                  {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)} · {location.radius_meters}m
+                  radius · starts {location.start_time.slice(0, 5)} · {location.grace_period_minutes}min grace
+                  {location.overtime_start_time ? ` · overtime from ${location.overtime_start_time.slice(0, 5)}` : ""}
+                </p>
+              </div>
+              <LocationStatusToggle locationId={location.id} status={location.status} />
             </div>
-            <LocationStatusToggle locationId={location.id} status={location.status} />
+            <LocationOvertimeEditor locationId={location.id} current={location.overtime_start_time} />
           </Card>
         ))}
         {locations?.length === 0 && (

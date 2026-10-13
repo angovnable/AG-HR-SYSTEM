@@ -9,6 +9,7 @@ import {
   groupDeductions,
   reversedFootnote,
   truncate,
+  groupOvertime,
   type RawDeduction,
 } from "./payslip-model";
 
@@ -279,5 +280,94 @@ describe("explainDeductionGroup", () => {
   it("explains absences", () => {
     const [g] = groupDeductions([absent("2026-09-12")]);
     expect(explainDeductionGroup(g)).toMatch(/no clock-in/i);
+  });
+});
+
+describe("Phase 30 overtime", () => {
+  const ot = [
+    { work_date: "2026-03-13", minutes: 60, amount: 500 },
+    { work_date: "2026-03-10", minutes: 90, amount: 750 },
+  ];
+
+  it("groups approved overtime into one line, oldest date first", () => {
+    const g = groupOvertime(ot);
+    expect(g).not.toBeNull();
+    expect(g!.label).toBe("Overtime × 2 (2 hrs 30 min)");
+    expect(g!.dates).toEqual(["2026-03-10", "2026-03-13"]);
+    expect(g!.dateText).toBe("10 Mar, 13 Mar");
+    expect(g!.minutes).toBe(150);
+    expect(g!.amount).toBe(1250);
+  });
+
+  it("has no overtime line when there is none", () => {
+    expect(groupOvertime([])).toBeNull();
+    const m = buildPayslipModel({ period: "2026-03", baseSalary: 26000, deductions: [], bonuses: [], reversedCount: 0, provisional: true });
+    expect(m.overtime).toBeNull();
+    expect(m.totalOvertime).toBe(0);
+    expect(m.earnings).toBe(26000);
+  });
+
+  it("earnings and net include overtime: net = base + bonuses + overtime − deductions", () => {
+    const m = buildPayslipModel({
+      period: "2026-03",
+      baseSalary: 26000,
+      deductions: [late("2026-03-05", null, 50)],
+      bonuses: [{ category: "performance", reason: "Q1", amount: 500 }],
+      overtime: ot,
+      reversedCount: 0,
+      provisional: true,
+    });
+    expect(m.totalOvertime).toBe(1250);
+    expect(m.earnings).toBe(26000 + 500 + 1250);
+    expect(m.netPay).toBe(26000 + 500 + 1250 - 50);
+  });
+
+  it("a closed month prefers the frozen overtime total", () => {
+    const m = buildPayslipModel({
+      period: "2026-03",
+      baseSalary: 26000,
+      deductions: [],
+      bonuses: [],
+      overtime: ot,
+      reversedCount: 0,
+      provisional: false,
+      frozenTotals: { bonuses: 0, deductions: 0, overtime: 1250 },
+    });
+    expect(m.totalOvertime).toBe(1250);
+    expect(m.netPay).toBe(27250);
+  });
+
+  it("a snapshot closed before Phase 30 (no frozen overtime) still adds up", () => {
+    const m = buildPayslipModel({
+      period: "2026-02",
+      baseSalary: 26000,
+      deductions: [],
+      bonuses: [],
+      reversedCount: 0,
+      provisional: false,
+      frozenTotals: { bonuses: 0, deductions: 0 },
+    });
+    expect(m.totalOvertime).toBe(0);
+    expect(m.netPay).toBe(26000);
+  });
+
+  it("agrees with the 'This month' summary for the same rows", () => {
+    const summary = summarizeMonth({
+      period: "2026-03",
+      baseSalary: 26000,
+      bonuses: [],
+      overtime: ot.map((o) => ({ amount: o.amount })),
+      deductions: [{ amount: 50 }],
+    });
+    const model = buildPayslipModel({
+      period: "2026-03",
+      baseSalary: 26000,
+      deductions: [late("2026-03-05", null, 50)],
+      bonuses: [],
+      overtime: ot,
+      reversedCount: 0,
+      provisional: true,
+    });
+    expect(model.netPay).toBe(summary.net);
   });
 });

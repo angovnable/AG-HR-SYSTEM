@@ -241,6 +241,15 @@ export function PayslipDocument({ data }: { data: PayslipPdfData }) {
                 <Text style={styles.rowAmount}>{formatKes(b.amount)}</Text>
               </View>
             ))}
+            {model.overtime && (
+              <View style={styles.row} wrap={false}>
+                <View style={styles.rowMain}>
+                  <Text>{model.overtime.label}</Text>
+                  <Text style={styles.rowNote}>{model.overtime.dateText}</Text>
+                </View>
+                <Text style={styles.rowAmount}>{formatKes(model.overtime.amount)}</Text>
+              </View>
+            )}
             <View style={styles.totalRow}>
               <Text style={styles.totalLabel}>Total earnings</Text>
               <Text style={styles.totalValue}>{formatKes(model.earnings)}</Text>

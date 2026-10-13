@@ -1,4 +1,5 @@
 import { BONUS_CATEGORY_LABEL, netPay, toCents, type BonusCategory } from "./bonuses";
+import { formatMinutes } from "../overtime/calc";
 
 /**
  * Phase 23 (FR-SLP-01 .. FR-SLP-08) — the ONE place a payslip's figures and
@@ -13,8 +14,10 @@ import { BONUS_CATEGORY_LABEL, netPay, toCents, type BonusCategory } from "./bon
  *    "Late arrivals × 3 (5 hrs total)", "Absent × 1 (12 Sep)".
  *  - Manual deductions stay one line each, with the admin's reason cut to
  *    about 40 characters.
- *  - Totals sum in integer cents, and net = base + bonuses − deductions via
- *    netPay(), the same function the payroll page and CSV use.
+ *  - Overtime (Phase 30) is one grouped earnings line: "Overtime × 2 (3 hrs 30
+ *    min)", with the dates underneath. Reversed overtime never reaches it.
+ *  - Totals sum in integer cents, and net = base + bonuses + overtime −
+ *    deductions via netPay(), the same function the payroll page and CSV use.
  */
 
 export const REASON_PREVIEW_CHARS = 40;
@@ -36,6 +39,14 @@ export type RawDeduction = {
 export type RawBonus = {
   category: string;
   reason: string;
+  amount: number;
+};
+
+/** One approved, non-reversed overtime record (live row or snapshot line). */
+export type RawOvertime = {
+  work_date: string; // YYYY-MM-DD
+  /** Paid minutes (already capped at the daily maximum). */
+  minutes: number;
   amount: number;
 };
 
@@ -68,6 +79,17 @@ export type BonusLine = {
   amount: number;
 };
 
+export type OvertimeGroup = {
+  /** "Overtime × 2 (3 hrs 30 min)" */
+  label: string;
+  /** "10 Mar, 13 Mar" — capped like the deduction dates. */
+  dateText: string;
+  dates: string[];
+  count: number;
+  minutes: number;
+  amount: number;
+};
+
 export type PayslipModel = {
   period: string; // YYYY-MM
   periodLabel: string; // "September 2026"
@@ -78,7 +100,10 @@ export type PayslipModel = {
   baseSalary: number;
   bonuses: BonusLine[];
   totalBonuses: number;
-  /** Base salary + bonuses. */
+  /** Phase 30: the single grouped overtime line, or null when there is none. */
+  overtime: OvertimeGroup | null;
+  totalOvertime: number;
+  /** Base salary + bonuses + overtime. */
   earnings: number;
   deductions: DeductionGroup[];
   /** Number of individual (ungrouped) deduction rows behind `deductions`. */
@@ -264,6 +289,21 @@ export function groupDeductions(rows: RawDeduction[]): DeductionGroup[] {
   return groups;
 }
 
+/** Groups a month's approved overtime into the one payslip line. Null when there is none. */
+export function groupOvertime(rows: RawOvertime[]): OvertimeGroup | null {
+  if (rows.length === 0) return null;
+  const sorted = [...rows].sort((a, b) => a.work_date.localeCompare(b.work_date));
+  const minutes = sorted.reduce((sum, r) => sum + r.minutes, 0);
+  return {
+    label: `Overtime × ${sorted.length} (${formatMinutes(minutes)})`,
+    dateText: listDates(sorted.map((r) => r.work_date)),
+    dates: sorted.map((r) => r.work_date),
+    count: sorted.length,
+    minutes,
+    amount: sumCents(sorted.map((r) => r.amount)),
+  };
+}
+
 export function toBonusLine(b: RawBonus): BonusLine {
   const categoryLabel = BONUS_CATEGORY_LABEL[b.category as BonusCategory] ?? capitalise(b.category);
   const reason = b.reason.trim();
@@ -287,6 +327,8 @@ export type BuildPayslipInput = {
   deductions: RawDeduction[];
   /** Non-reversed rows only. */
   bonuses: RawBonus[];
+  /** Phase 30: approved, non-reversed overtime only. Omit for none. */
+  overtime?: RawOvertime[];
   reversedCount: number;
   /** True while the month has no closed snapshot for this employee. */
   provisional: boolean;
@@ -294,11 +336,13 @@ export type BuildPayslipInput = {
    * For a closed month, the totals stored in the snapshot. They are the
    * authoritative frozen figures; when present they win over a re-sum.
    */
-  frozenTotals?: { bonuses: number; deductions: number };
+  frozenTotals?: { bonuses: number; deductions: number; overtime?: number };
 };
 
 export function buildPayslipModel(input: BuildPayslipInput): PayslipModel {
   const bonuses = input.bonuses.map(toBonusLine);
+  const overtimeRows = input.overtime ?? [];
+  const totalOvertime = input.frozenTotals?.overtime ?? sumCents(overtimeRows.map((o) => o.amount));
   const totalBonuses = input.frozenTotals?.bonuses ?? sumCents(input.bonuses.map((b) => b.amount));
   const totalDeductions = input.frozenTotals?.deductions ?? sumCents(input.deductions.map((d) => d.amount));
   const hasSalary = input.baseSalary != null;
@@ -312,11 +356,13 @@ export function buildPayslipModel(input: BuildPayslipInput): PayslipModel {
     baseSalary,
     bonuses,
     totalBonuses,
-    earnings: (toCents(baseSalary) + toCents(totalBonuses)) / 100,
+    overtime: groupOvertime(overtimeRows),
+    totalOvertime,
+    earnings: (toCents(baseSalary) + toCents(totalBonuses) + toCents(totalOvertime)) / 100,
     deductions: groupDeductions(input.deductions),
     deductionCount: input.deductions.length,
     totalDeductions,
-    netPay: netPay(baseSalary, totalBonuses, totalDeductions),
+    netPay: netPay(baseSalary, totalBonuses, totalDeductions, totalOvertime),
     reversedCount: input.reversedCount,
   };
 }
