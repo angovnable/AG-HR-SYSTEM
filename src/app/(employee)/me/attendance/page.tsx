@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
 import { StatusBadge, type Status } from "@/components/ui/status-badge";
+import { formatClockTime } from "@/lib/attendance/time";
 import { isNonDeductibleDay, lateDetail, nonDeductibleLabel } from "@/lib/attendance/day-display";
 
 export default async function AttendanceHistoryPage() {
@@ -27,7 +28,8 @@ export default async function AttendanceHistoryPage() {
           <Card key={day.work_date} className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium">
-                {new Date(day.work_date).toLocaleDateString(undefined, {
+                {new Date(day.work_date + "T00:00:00Z").toLocaleDateString(undefined, {
+                  timeZone: "UTC",
                   weekday: "short",
                   month: "short",
                   day: "numeric",
@@ -36,10 +38,7 @@ export default async function AttendanceHistoryPage() {
               {day.first_clock_in_at && (
                 <p className="text-xs text-muted">
                   Clocked in{" "}
-                  {new Date(day.first_clock_in_at).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                  {formatClockTime(day.first_clock_in_at)}
                   {lateDetail(day) && ` — ${lateDetail(day)}`}
                 </p>
               )}

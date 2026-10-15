@@ -174,8 +174,11 @@ export type Database = {
       attendance_events: {
         Row: {
           accuracy_meters: number | null
+          attempt_id: string | null
           client_captured_at: string
+          clock_skew_seconds: number | null
           created_at: string
+          device_reported_at: string | null
           distance_meters: number
           employee_id: string
           event_type: string
@@ -183,12 +186,18 @@ export type Database = {
           latitude: number
           longitude: number
           organization_id: string
+          time_flag_reason: string | null
+          time_flagged: boolean
+          time_source: string
           work_location_id: string
         }
         Insert: {
           accuracy_meters?: number | null
+          attempt_id?: string | null
           client_captured_at: string
+          clock_skew_seconds?: number | null
           created_at?: string
+          device_reported_at?: string | null
           distance_meters: number
           employee_id: string
           event_type: string
@@ -196,12 +205,18 @@ export type Database = {
           latitude: number
           longitude: number
           organization_id: string
+          time_flag_reason?: string | null
+          time_flagged?: boolean
+          time_source?: string
           work_location_id: string
         }
         Update: {
           accuracy_meters?: number | null
+          attempt_id?: string | null
           client_captured_at?: string
+          clock_skew_seconds?: number | null
           created_at?: string
+          device_reported_at?: string | null
           distance_meters?: number
           employee_id?: string
           event_type?: string
@@ -209,6 +224,9 @@ export type Database = {
           latitude?: number
           longitude?: number
           organization_id?: string
+          time_flag_reason?: string | null
+          time_flagged?: boolean
+          time_source?: string
           work_location_id?: string
         }
         Relationships: [
@@ -2594,7 +2612,20 @@ export type Database = {
         }
         Returns: Json
       }
+      record_clock_event_v2: {
+        Args: {
+          p_accuracy_meters: number
+          p_attempt_id?: string
+          p_device_captured_at: string
+          p_event_type: string
+          p_latitude: number
+          p_longitude: number
+          p_queued?: boolean
+        }
+        Returns: Json
+      }
       run_day_close: { Args: { p_work_date?: string }; Returns: Json }
+      server_time: { Args: never; Returns: string }
     }
     Enums: {
       [_ in never]: never

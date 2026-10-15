@@ -5,6 +5,7 @@ import { requireProfile, requireRole } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
 import { StatusBadge, type Status } from "@/components/ui/status-badge";
 import { attendanceRate, groupAttendanceCounts } from "@/lib/reports/attendance-summary";
+import { describeTimeFlag, formatClockTime, nairobiDateString } from "@/lib/attendance/time";
 import { countableDays, isNonDeductibleDay, lateDetail, nonDeductibleLabel } from "@/lib/attendance/day-display";
 
 function defaultRange(startParam?: string, endParam?: string) {
@@ -46,6 +47,18 @@ export default async function EmployeeAttendanceTrendPage({
     .gte("work_date", start)
     .lte("work_date", end)
     .order("work_date", { ascending: false });
+
+  // 0032: events whose recorded time was NOT simply the server clock at an accurate
+  // phone clock (skewed phone, offline-queued tap, implausible offline claim).
+  const { data: flaggedEvents } = await supabase
+    .from("attendance_events")
+    .select("id, event_type, client_captured_at, device_reported_at, clock_skew_seconds, time_flag_reason")
+    .eq("employee_id", employeeId)
+    .eq("time_flagged", true)
+    .gte("client_captured_at", `${start}T00:00:00+03:00`)
+    .lte("client_captured_at", `${end}T23:59:59.999+03:00`)
+    .order("client_captured_at", { ascending: false })
+    .limit(50);
 
   // Phase 28B: holiday / non-deductible days are ignored by the attendance-rate summary.
   const counts = groupAttendanceCounts(
@@ -94,6 +107,29 @@ export default async function EmployeeAttendanceTrendPage({
         </Card>
       </div>
 
+      {flaggedEvents && flaggedEvents.length > 0 && (
+        <Card>
+          <p className="text-sm font-medium">Time check ({flaggedEvents.length})</p>
+          <p className="mb-2 text-xs text-muted">
+            Clock events in this range whose time was not simply the server&apos;s clock. Pay uses the recorded time shown here.
+          </p>
+          <ul className="space-y-1.5 text-sm">
+            {flaggedEvents.map((event) => (
+              <li key={event.id}>
+                <span className="font-medium">
+                  {event.event_type === "clock_in" ? "Clock-in" : "Clock-out"} {nairobiDateString(event.client_captured_at)}{" "}
+                  {formatClockTime(event.client_captured_at, true)}
+                </span>
+                <span className="block text-xs text-muted">
+                  {describeTimeFlag(event.time_flag_reason, event.clock_skew_seconds)}
+                  {event.device_reported_at && ` Phone showed ${formatClockTime(event.device_reported_at, true)}.`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       <div className="space-y-2">
         {days?.map((day) => (
           <Card key={day.work_date} className="flex items-center justify-between">
@@ -109,10 +145,7 @@ export default async function EmployeeAttendanceTrendPage({
               {day.first_clock_in_at && (
                 <p className="text-xs text-muted">
                   Clocked in{" "}
-                  {new Date(day.first_clock_in_at).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                  {formatClockTime(day.first_clock_in_at)}
                   {lateDetail(day) && ` — ${lateDetail(day)}`}
                 </p>
               )}

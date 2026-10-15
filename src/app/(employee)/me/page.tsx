@@ -8,14 +8,16 @@ import { loadMonthSummary } from "@/lib/payroll/month-summary";
 import { currentPeriod } from "@/lib/payroll/period";
 import { StatusBadge, type Status } from "@/components/ui/status-badge";
 import { nonDeductibleLabel } from "@/lib/attendance/day-display";
+import { APP_TIME_ZONE, formatClockTime, nairobiDateString, startOfNairobiDay } from "@/lib/attendance/time";
 import { calculateAbsenceDeduction, DEFAULT_LATENESS_RULE } from "@/lib/payroll/deductions";
 
 export default async function EmployeeHomePage() {
   const profile = await requireProfile();
   const supabase = await createClient();
 
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
+  // "Today" is the Africa/Nairobi calendar day (the same day attendance_days.work_date
+  // uses), NOT the server's: on a UTC host the server's midnight is 03:00 in Nairobi.
+  const todayStart = startOfNairobiDay();
 
   // Independent queries — run them together instead of one after another.
   const [locationResult, eventsResult, statusResult, monthSummary, settingsResult] = await Promise.all([
@@ -24,7 +26,7 @@ export default async function EmployeeHomePage() {
       : Promise.resolve({ data: null }),
     supabase
       .from("attendance_events")
-      .select("event_type, client_captured_at")
+      .select("event_type, client_captured_at, time_source")
       .eq("employee_id", profile.id)
       .gte("client_captured_at", todayStart.toISOString())
       .order("client_captured_at", { ascending: true }),
@@ -32,7 +34,7 @@ export default async function EmployeeHomePage() {
       .from("attendance_days")
       .select("status, minutes_late, non_deductible_reason")
       .eq("employee_id", profile.id)
-      .eq("work_date", new Date().toISOString().slice(0, 10))
+      .eq("work_date", nairobiDateString())
       .maybeSingle(),
     // Phase 21 (FR-NTF-04): month-to-date bonuses, deductions, projected net.
     loadMonthSummary(supabase, profile.id, profile.base_salary, currentPeriod()),
@@ -68,7 +70,8 @@ export default async function EmployeeHomePage() {
         <div>
           <h1 className="text-xl font-semibold">Hi, {profile.full_name.split(" ")[0]}</h1>
           <p className="text-sm text-muted">
-            {new Date().toLocaleDateString(undefined, {
+            {new Date().toLocaleDateString("en-GB", {
+              timeZone: APP_TIME_ZONE,
               weekday: "long",
               month: "long",
               day: "numeric",
@@ -90,6 +93,7 @@ export default async function EmployeeHomePage() {
         locationName={locationName}
         latenessRule={latenessRule}
         dailyWage={dailyWage}
+        employeeId={profile.id}
       />
 
       <ThisMonthCard summary={monthSummary} />
@@ -103,10 +107,10 @@ export default async function EmployeeHomePage() {
               <li key={i} className="flex justify-between text-muted">
                 <span>{event.event_type === "clock_in" ? "Clocked in" : "Clocked out"}</span>
                 <span>
-                  {new Date(event.client_captured_at).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                  {formatClockTime(event.client_captured_at)}
+                  {event.time_source === "device_offline" && (
+                    <span className="ml-1 text-xs">(recorded offline)</span>
+                  )}
                 </span>
               </li>
             ))}

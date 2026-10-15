@@ -2,13 +2,15 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
 import { StatusBadge, type Status } from "@/components/ui/status-badge";
+import { formatClockTime, nairobiDateString } from "@/lib/attendance/time";
 
 export default async function AdminDashboardPage() {
   const profile = await requireProfile();
   requireRole(profile, ["org_admin", "hr_admin", "super_admin"]);
 
   const supabase = await createClient();
-  const today = new Date().toISOString().slice(0, 10);
+  // The Africa/Nairobi calendar day (what attendance_days.work_date holds), not the server's UTC day.
+  const today = nairobiDateString();
 
   const { data: employees } = await supabase
     .from("profiles")
@@ -90,12 +92,7 @@ export default async function AdminDashboardPage() {
                       {locationName ?? "Not assigned"}
                     </td>
                     <td className="px-4 py-3 text-muted">
-                      {status?.first_clock_in_at
-                        ? new Date(status.first_clock_in_at).toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })
-                        : "—"}
+                      {status?.first_clock_in_at ? formatClockTime(status.first_clock_in_at) : "—"}
                     </td>
                     <td className="px-4 py-3">
                       <StatusBadge status={(status?.status as Status | undefined) ?? "absent"} />
@@ -133,12 +130,7 @@ export default async function AdminDashboardPage() {
                 <dd className="text-right">{locationName ?? "Not assigned"}</dd>
                 <dt className="text-xs">Clock-in</dt>
                 <dd className="text-right">
-                  {status?.first_clock_in_at
-                    ? new Date(status.first_clock_in_at).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })
-                    : "—"}
+                  {status?.first_clock_in_at ? formatClockTime(status.first_clock_in_at) : "—"}
                 </dd>
               </dl>
             </Card>
