@@ -1387,6 +1387,9 @@ export type Database = {
           period: string
           total_bonuses: number
           total_deductions: number
+          total_night_shift: number
+          night_shift_count: number
+          night_shift_lines: Json
           total_overtime: number
         }
         Insert: {
@@ -1407,6 +1410,9 @@ export type Database = {
           total_bonuses?: number
           total_deductions?: number
           total_overtime?: number
+          total_night_shift?: number
+          night_shift_count?: number
+          night_shift_lines?: Json
         }
         Update: {
           base_salary?: number | null
@@ -1426,6 +1432,9 @@ export type Database = {
           total_bonuses?: number
           total_deductions?: number
           total_overtime?: number
+          total_night_shift?: number
+          night_shift_count?: number
+          night_shift_lines?: Json
         }
         Relationships: []
       }
@@ -1536,6 +1545,8 @@ export type Database = {
           organization_id: string
           overtime_max_hours_per_day: number
           overtime_rate_per_hour_kes: number
+          night_shift_amount_kes: number
+          night_shift_window_start: string
           performance_review_cycle: string
           updated_at: string
           working_days_of_week: number[]
@@ -1551,6 +1562,8 @@ export type Database = {
           organization_id: string
           overtime_max_hours_per_day?: number
           overtime_rate_per_hour_kes?: number
+          night_shift_amount_kes?: number
+          night_shift_window_start?: string
           performance_review_cycle?: string
           updated_at?: string
           working_days_of_week?: number[]
@@ -1566,6 +1579,8 @@ export type Database = {
           organization_id?: string
           overtime_max_hours_per_day?: number
           overtime_rate_per_hour_kes?: number
+          night_shift_amount_kes?: number
+          night_shift_window_start?: string
           performance_review_cycle?: string
           updated_at?: string
           working_days_of_week?: number[]
@@ -2121,6 +2136,69 @@ export type Database = {
           },
         ]
       }
+      night_shifts: {
+        Row: {
+          amount: number | null
+          applied_by: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_reason: string | null
+          employee_id: string
+          id: string
+          is_reversed: boolean
+          note: string | null
+          organization_id: string
+          pay_period: string | null
+          reversed_at: string | null
+          reversed_by: string | null
+          reversed_reason: string | null
+          shift_date: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          amount?: number | null
+          applied_by: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_reason?: string | null
+          employee_id: string
+          id?: string
+          is_reversed?: boolean
+          note?: string | null
+          organization_id: string
+          pay_period?: string | null
+          reversed_at?: string | null
+          reversed_by?: string | null
+          reversed_reason?: string | null
+          shift_date: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number | null
+          applied_by?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_reason?: string | null
+          employee_id?: string
+          id?: string
+          is_reversed?: boolean
+          note?: string | null
+          organization_id?: string
+          pay_period?: string | null
+          reversed_at?: string | null
+          reversed_by?: string | null
+          reversed_reason?: string | null
+          shift_date?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       public_holidays: {
         Row: {
           created_at: string
@@ -2502,6 +2580,15 @@ export type Database = {
       run_overtime_check: { Args: { p_now?: string; p_org?: string | null }; Returns: Json }
       update_overtime_settings: { Args: { p_rate: number; p_max_hours: number }; Returns: undefined }
       set_location_overtime_start: { Args: { p_location: string; p_time: string | null }; Returns: undefined }
+      apply_night_shift: {
+        Args: { p_shift_date: string; p_employee?: string | null; p_note?: string | null }
+        Returns: string
+      }
+      approve_night_shift: { Args: { p_shift: string }; Returns: Json }
+      reject_night_shift: { Args: { p_shift: string; p_reason: string }; Returns: undefined }
+      cancel_night_shift: { Args: { p_shift: string }; Returns: undefined }
+      reverse_night_shift: { Args: { p_shift: string; p_reason: string }; Returns: Json }
+      update_night_shift_settings: { Args: { p_amount: number; p_window_start: string }; Returns: undefined }
       closure_charge_dates: {
         Args: { p_from: string; p_to: string; p_employee?: string }
         Returns: { employee_id: string; closure_id: string; charge_date: string }[]

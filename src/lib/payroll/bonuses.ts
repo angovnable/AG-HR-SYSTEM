@@ -60,9 +60,10 @@ export function totalCost(awards: Award[]): number {
 }
 
 /**
- * FR-BON-05 / FR-OTM-06: net = base + bonuses + overtime − deductions.
- * `overtime` is last and optional so every pre-Phase-30 caller is unchanged.
+ * FR-BON-05 / FR-OTM-06 / FR-NSH-08:
+ * net = base + bonuses + overtime + night shifts − deductions.
+ * `overtime` and `nightShift` are last and optional so every earlier caller is unchanged.
  */
-export function netPay(base: number, bonuses: number, deductions: number, overtime = 0): number {
-  return (toCents(base) + toCents(bonuses) + toCents(overtime) - toCents(deductions)) / 100;
+export function netPay(base: number, bonuses: number, deductions: number, overtime = 0, nightShift = 0): number {
+  return (toCents(base) + toCents(bonuses) + toCents(overtime) + toCents(nightShift) - toCents(deductions)) / 100;
 }

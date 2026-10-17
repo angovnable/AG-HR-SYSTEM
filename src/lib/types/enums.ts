@@ -46,7 +46,9 @@
  *                      0030_company_closures.sql to add 'company_closure', and by
  *                      0031_overtime.sql to add 'overtime_pending',
  *                      'overtime_approved', 'overtime_rejected' and
- *                      'overtime_reversed'
+ *                      'overtime_reversed', and by 0033_night_shifts.sql to add
+ *                      'night_shift_applied', 'night_shift_approved',
+ *                      'night_shift_rejected' and 'night_shift_reversed'
  *   PayPeriodStatus  - pay_periods.status             - 0021_pay_periods.sql
  *   EmploymentType   - profiles.employment_type      - 0011_org_structure.sql
  *   DocumentType     - employee_documents.document_type - 0012_document_management.sql
@@ -95,7 +97,11 @@ export type NotificationType =
   | "overtime_pending"
   | "overtime_approved"
   | "overtime_rejected"
-  | "overtime_reversed";
+  | "overtime_reversed"
+  | "night_shift_applied"
+  | "night_shift_approved"
+  | "night_shift_rejected"
+  | "night_shift_reversed";
 
 export type PayPeriodStatus = "open" | "closed";
 

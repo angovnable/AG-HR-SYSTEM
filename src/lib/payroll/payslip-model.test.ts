@@ -10,6 +10,7 @@ import {
   reversedFootnote,
   truncate,
   groupOvertime,
+  groupNightShifts,
   type RawDeduction,
 } from "./payslip-model";
 
@@ -367,6 +368,74 @@ describe("Phase 30 overtime", () => {
       overtime: ot,
       reversedCount: 0,
       provisional: true,
+    });
+    expect(model.netPay).toBe(summary.net);
+  });
+});
+
+describe("Phase 31 night shifts", () => {
+  const nights = [
+    { work_date: "2026-10-17", amount: 2000 },
+    { work_date: "2026-10-03", amount: 2000 },
+  ];
+
+  it("groups approved night shifts into one line, oldest date first", () => {
+    const g = groupNightShifts(nights);
+    expect(g).not.toBeNull();
+    expect(g!.label).toBe("Night shift × 2");
+    expect(g!.dates).toEqual(["2026-10-03", "2026-10-17"]);
+    expect(g!.dateText).toBe("3 Oct, 17 Oct");
+    expect(g!.amount).toBe(4000);
+  });
+
+  it("has no night-shift line when there is none", () => {
+    expect(groupNightShifts([])).toBeNull();
+    const m = buildPayslipModel({ period: "2026-10", baseSalary: 26000, deductions: [], bonuses: [], reversedCount: 0, provisional: true });
+    expect(m.nightShift).toBeNull();
+    expect(m.totalNightShift).toBe(0);
+    expect(m.earnings).toBe(26000);
+  });
+
+  it("earnings and net include night shifts: net = base + bonuses + overtime + night − deductions", () => {
+    const m = buildPayslipModel({
+      period: "2026-10",
+      baseSalary: 26000,
+      deductions: [late("2026-10-05", null, 50)],
+      bonuses: [{ category: "performance", reason: "Q3", amount: 500 }],
+      overtime: [{ work_date: "2026-10-10", minutes: 90, amount: 750 }],
+      nightShifts: nights,
+      reversedCount: 0,
+      provisional: true,
+    });
+    expect(m.totalNightShift).toBe(4000);
+    expect(m.earnings).toBe(26000 + 500 + 750 + 4000);
+    expect(m.netPay).toBe(26000 + 500 + 750 + 4000 - 50);
+  });
+
+  it("a closed month prefers the frozen night-shift total; one closed before Phase 31 still adds up", () => {
+    const frozen = buildPayslipModel({
+      period: "2026-10", baseSalary: 26000, deductions: [], bonuses: [], nightShifts: nights,
+      reversedCount: 0, provisional: false,
+      frozenTotals: { bonuses: 0, deductions: 0, overtime: 0, nightShift: 4000 },
+    });
+    expect(frozen.netPay).toBe(30000);
+    const old = buildPayslipModel({
+      period: "2026-09", baseSalary: 26000, deductions: [], bonuses: [],
+      reversedCount: 0, provisional: false, frozenTotals: { bonuses: 0, deductions: 0 },
+    });
+    expect(old.totalNightShift).toBe(0);
+    expect(old.netPay).toBe(26000);
+  });
+
+  it("agrees with the 'This month' summary for the same rows", () => {
+    const summary = summarizeMonth({
+      period: "2026-10", baseSalary: 26000, bonuses: [],
+      nightShifts: nights.map((n) => ({ amount: n.amount })),
+      deductions: [{ amount: 50 }],
+    });
+    const model = buildPayslipModel({
+      period: "2026-10", baseSalary: 26000, deductions: [late("2026-10-05", null, 50)], bonuses: [],
+      nightShifts: nights, reversedCount: 0, provisional: true,
     });
     expect(model.netPay).toBe(summary.net);
   });

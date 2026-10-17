@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   Home,
   Clock,
+  Moon,
   Wallet,
   CalendarDays,
   MessageSquare,
@@ -26,6 +27,7 @@ const NAV_ITEMS = [
   { href: "/me/attendance", label: "Attendance", icon: Clock },
   { href: "/me/payslip", label: "Payslip", icon: Wallet },
   { href: "/me/leave", label: "Leave", icon: CalendarDays },
+  { href: "/me/night-shifts", label: "Night shifts", icon: Moon },
   { href: "/me/documents", label: "Documents", icon: FileText },
   { href: "/me/performance", label: "Performance", icon: Target },
   { href: "/me/training", label: "Training", icon: GraduationCap },

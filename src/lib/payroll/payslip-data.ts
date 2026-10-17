@@ -7,6 +7,7 @@ import {
   type PayslipModel,
   type RawBonus,
   type RawDeduction,
+  type RawNightShift,
   type RawOvertime,
 } from "@/lib/payroll/payslip-model";
 
@@ -62,6 +63,11 @@ type SnapshotOvertimeLine = {
   amount: number | string;
 };
 
+type SnapshotNightShiftLine = {
+  work_date: string;
+  amount: number | string;
+};
+
 type SnapshotBonusLine = {
   category: string;
   reason: string;
@@ -78,7 +84,7 @@ export async function loadPayslip(
   const [{ data: entry }, departmentName] = await Promise.all([
     supabase
       .from("pay_period_entries")
-      .select("base_salary, total_deductions, total_bonuses, total_overtime, bonus_lines, overtime_lines, lines")
+      .select("base_salary, total_deductions, total_bonuses, total_overtime, total_night_shift, bonus_lines, overtime_lines, night_shift_lines, lines")
       .eq("employee_id", employee.id)
       .eq("period", period)
       .maybeSingle(),
@@ -95,7 +101,7 @@ export async function loadPayslip(
   if (entry) {
     // Closed month: frozen snapshot is the source of truth. Reversed rows are
     // not in the snapshot, so they are only counted (for the footnote).
-    const [reversedDeductions, reversedBonuses, reversedOvertime] = await Promise.all([
+    const [reversedDeductions, reversedBonuses, reversedOvertime, reversedNight] = await Promise.all([
       supabase
         .from("deductions")
         .select("id", { count: "exact", head: true })
@@ -111,6 +117,12 @@ export async function loadPayslip(
         .eq("pay_period", period),
       supabase
         .from("overtime_records")
+        .select("id", { count: "exact", head: true })
+        .eq("employee_id", employee.id)
+        .eq("is_reversed", true)
+        .eq("pay_period", period),
+      supabase
+        .from("night_shifts")
         .select("id", { count: "exact", head: true })
         .eq("employee_id", employee.id)
         .eq("is_reversed", true)
@@ -138,6 +150,11 @@ export async function loadPayslip(
       amount: Number(o.amount),
     }));
 
+    const nightShifts: RawNightShift[] = ((entry.night_shift_lines ?? []) as SnapshotNightShiftLine[]).map((n) => ({
+      work_date: n.work_date,
+      amount: Number(n.amount),
+    }));
+
     return {
       employee: payslipEmployee,
       model: buildPayslipModel({
@@ -146,19 +163,25 @@ export async function loadPayslip(
         deductions,
         bonuses,
         overtime,
-        reversedCount: (reversedDeductions.count ?? 0) + (reversedBonuses.count ?? 0) + (reversedOvertime.count ?? 0),
+        nightShifts,
+        reversedCount:
+          (reversedDeductions.count ?? 0) +
+          (reversedBonuses.count ?? 0) +
+          (reversedOvertime.count ?? 0) +
+          (reversedNight.count ?? 0),
         provisional: false,
         frozenTotals: {
           bonuses: Number(entry.total_bonuses),
           deductions: Number(entry.total_deductions),
           overtime: Number(entry.total_overtime),
+          nightShift: Number(entry.total_night_shift),
         },
       }),
     };
   }
 
   // Open (or not-yet-snapshotted) month: live data.
-  const [{ data: deductionRows }, { data: bonusRows }, { data: overtimeRows }] = await Promise.all([
+  const [{ data: deductionRows }, { data: bonusRows }, { data: overtimeRows }, { data: nightRows }] = await Promise.all([
     supabase
       .from("deductions")
       .select("work_date, deduction_type, amount, hours_late, adjustment_reason, is_reversed, late_minutes, converted_from_lateness")
@@ -179,11 +202,19 @@ export async function loadPayslip(
       .eq("pay_period", period)
       .eq("status", "approved")
       .order("work_date"),
+    supabase
+      .from("night_shifts")
+      .select("shift_date, amount, is_reversed")
+      .eq("employee_id", employee.id)
+      .eq("pay_period", period)
+      .eq("status", "approved")
+      .order("shift_date"),
   ]);
 
   const liveDeductions = deductionRows ?? [];
   const liveBonuses = bonusRows ?? [];
   const liveOvertime = overtimeRows ?? [];
+  const liveNight = nightRows ?? [];
 
   return {
     employee: payslipEmployee,
@@ -207,10 +238,14 @@ export async function loadPayslip(
       overtime: liveOvertime
         .filter((o) => !o.is_reversed)
         .map((o) => ({ work_date: o.work_date, minutes: o.paid_minutes ?? 0, amount: Number(o.amount ?? 0) })),
+      nightShifts: liveNight
+        .filter((n) => !n.is_reversed)
+        .map((n) => ({ work_date: n.shift_date, amount: Number(n.amount ?? 0) })),
       reversedCount:
         liveDeductions.filter((d) => d.is_reversed).length +
         liveBonuses.filter((b) => b.is_reversed).length +
-        liveOvertime.filter((o) => o.is_reversed).length,
+        liveOvertime.filter((o) => o.is_reversed).length +
+        liveNight.filter((n) => n.is_reversed).length,
       provisional: true,
     }),
   };

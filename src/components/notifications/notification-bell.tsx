@@ -39,6 +39,10 @@ const TYPE_ICON: Record<NotificationType, string> = {
   overtime_approved: "⏱️",
   overtime_rejected: "🚫",
   overtime_reversed: "↩️",
+  night_shift_applied: "🌙",
+  night_shift_approved: "🌙",
+  night_shift_rejected: "🚫",
+  night_shift_reversed: "↩️",
 };
 
 /** The bell fetches more than it once did because same-day lateness items are collapsed into groups. */

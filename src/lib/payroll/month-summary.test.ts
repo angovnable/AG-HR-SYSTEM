@@ -68,4 +68,24 @@ describe("summarizeMonth", () => {
     expect(s.overtimeCount).toBe(0);
     expect(s.net).toBe(26000);
   });
+
+  it("adds approved night shifts to net and ignores reversed ones (Phase 31)", () => {
+    const s = summarizeMonth({
+      period: "2026-10",
+      baseSalary: 26000,
+      bonuses: [],
+      overtime: [{ amount: 750 }],
+      nightShifts: [{ amount: 2000 }, { amount: 2000 }, { amount: 2000, is_reversed: true }],
+      deductions: [{ amount: 100 }],
+    });
+    expect(s.nightShift).toBe(4000);
+    expect(s.nightShiftCount).toBe(2);
+    expect(s.net).toBe(26000 + 750 + 4000 - 100);
+  });
+
+  it("has no night shifts when none are passed (older callers)", () => {
+    const s = summarizeMonth({ period: "2026-10", baseSalary: 26000, bonuses: [], deductions: [] });
+    expect(s.nightShift).toBe(0);
+    expect(s.nightShiftCount).toBe(0);
+  });
 });

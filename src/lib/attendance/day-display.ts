@@ -6,12 +6,14 @@
  * .non_deductible_reason by record_clock_event()). Nothing here re-derives it
  * from the holiday table: the UI only reads the stored reason.
  */
-export type NonDeductibleReason = "public_holiday" | "closure_day" | "post_night_shift";
+export type NonDeductibleReason = "public_holiday" | "closure_day" | "post_night_shift" | "night_shift_pending";
 
 const REASON_LABEL: Record<string, string> = {
   public_holiday: "Public holiday",
   closure_day: "Company closure",
   post_night_shift: "Rest day after night shift",
+  // Held, not yet final: the admin has not decided the night shift (Phase 31).
+  night_shift_pending: "Awaiting night-shift decision",
 };
 
 export function nonDeductibleLabel(reason: string | null | undefined): string | null {

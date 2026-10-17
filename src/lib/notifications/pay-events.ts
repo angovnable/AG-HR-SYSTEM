@@ -12,6 +12,8 @@ export const PAY_EVENT_TYPES: readonly NotificationType[] = [
   "bonus_reversed",
   "overtime_approved",
   "overtime_reversed",
+  "night_shift_approved",
+  "night_shift_reversed",
   "pay_summary",
 ];
 

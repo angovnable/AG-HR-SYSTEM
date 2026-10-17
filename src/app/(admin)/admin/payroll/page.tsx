@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download, Clock } from "lucide-react";
+import { Download, Clock, Moon } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 import { Card } from "@/components/ui/card";
@@ -52,15 +52,17 @@ export default async function PayrollPage({
   const baseByEmployee = new Map<string, number | null>();
   const bonusTotals = new Map<string, number>();
   const overtimeTotals = new Map<string, number>();
+  const nightTotals = new Map<string, number>();
   if (isClosed) {
     const { data: entries } = await supabase
       .from("pay_period_entries")
-      .select("employee_id, base_salary, total_deductions, total_bonuses, total_overtime")
+      .select("employee_id, base_salary, total_deductions, total_bonuses, total_overtime, total_night_shift")
       .eq("period", month);
     for (const e of entries ?? []) {
       totalsByEmployee.set(e.employee_id, Number(e.total_deductions));
       bonusTotals.set(e.employee_id, Number(e.total_bonuses));
       overtimeTotals.set(e.employee_id, Number(e.total_overtime));
+      nightTotals.set(e.employee_id, Number(e.total_night_shift));
       baseByEmployee.set(e.employee_id, e.base_salary);
     }
   } else {
@@ -103,6 +105,25 @@ export default async function PayrollPage({
       overtimeTotals.set(o.employee_id, (overtimeTotals.get(o.employee_id) ?? 0) + Number(o.amount ?? 0));
     }
   }
+  // Phase 31: approved night shifts pay into the month of the shift's START date.
+  const { data: nightRows } = await supabase
+    .from("night_shifts")
+    .select("employee_id, amount, is_reversed")
+    .eq("pay_period", month)
+    .eq("status", "approved");
+  if (!isClosed) {
+    for (const n of nightRows ?? []) {
+      if (n.is_reversed) continue;
+      nightTotals.set(n.employee_id, (nightTotals.get(n.employee_id) ?? 0) + Number(n.amount ?? 0));
+    }
+  }
+  // Shifts still awaiting a decision whose date has passed, so they can't be forgotten before closing.
+  const { count: undecidedNight } = await supabase
+    .from("night_shifts")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "pending")
+    .gte("shift_date", start)
+    .lte("shift_date", end);
   const { count: undecidedOvertime } = await supabase
     .from("overtime_records")
     .select("id", { count: "exact", head: true })
@@ -189,6 +210,19 @@ export default async function PayrollPage({
         </Link>
       )}
 
+      {(undecidedNight ?? 0) > 0 && (
+        <Link
+          href="/admin/night-shifts"
+          className="flex items-center gap-2 rounded-lg bg-status-amber-bg px-3 py-2 text-sm font-medium text-status-amber"
+        >
+          <Moon size={14} />
+          {undecidedNight === 1
+            ? "1 night shift in this month is still awaiting a decision."
+            : `${undecidedNight} night shifts in this month are still awaiting a decision.`}
+          {isClosed ? " This month is closed — reopen it to approve them." : ""}
+        </Link>
+      )}
+
       {canAward ? (
         <AwardBonusForm recipients={recipients} departments={departments} workLocations={workLocations} />
       ) : (
@@ -205,6 +239,7 @@ export default async function PayrollPage({
                 <th className="px-4 py-3 font-medium text-right">Base salary</th>
                 <th className="px-4 py-3 font-medium text-right">Bonuses</th>
                 <th className="px-4 py-3 font-medium text-right">Overtime</th>
+                <th className="px-4 py-3 font-medium text-right">Night shifts</th>
                 <th className="px-4 py-3 font-medium text-right">Deductions</th>
                 <th className="px-4 py-3 font-medium text-right">Net</th>
                 <th className="px-4 py-3 font-medium" />
@@ -217,6 +252,7 @@ export default async function PayrollPage({
                 const base = salary ?? 0;
                 const bonuses = bonusTotals.get(employee.id) ?? 0;
                 const overtime = overtimeTotals.get(employee.id) ?? 0;
+                const night = nightTotals.get(employee.id) ?? 0;
                 return (
                   <tr key={employee.id} className="border-b border-border last:border-0">
                     <td className="px-4 py-3 font-medium">{employee.full_name}</td>
@@ -229,11 +265,14 @@ export default async function PayrollPage({
                     <td className="px-4 py-3 text-right text-status-green">
                       {overtime > 0 ? `+KES ${overtime.toLocaleString()}` : "—"}
                     </td>
+                    <td className="px-4 py-3 text-right text-status-green">
+                      {night > 0 ? `+KES ${night.toLocaleString()}` : "—"}
+                    </td>
                     <td className="px-4 py-3 text-right text-status-red">
                       {deducted > 0 ? `-KES ${deducted.toLocaleString()}` : "—"}
                     </td>
                     <td className="px-4 py-3 text-right font-medium">
-                      {salary != null ? `KES ${netPay(base, bonuses, deducted, overtime).toLocaleString()}` : "—"}
+                      {salary != null ? `KES ${netPay(base, bonuses, deducted, overtime, night).toLocaleString()}` : "—"}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link
@@ -248,7 +287,7 @@ export default async function PayrollPage({
               })}
               {employees?.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-muted">
+                  <td colSpan={8} className="px-4 py-8 text-center text-muted">
                     No employees yet.
                   </td>
                 </tr>
@@ -266,6 +305,7 @@ export default async function PayrollPage({
                 const base = salary ?? 0;
                 const bonuses = bonusTotals.get(employee.id) ?? 0;
           const overtime = overtimeTotals.get(employee.id) ?? 0;
+          const night = nightTotals.get(employee.id) ?? 0;
           return (
             <Card key={employee.id} className="space-y-3">
               <p className="font-medium">{employee.full_name}</p>
@@ -282,13 +322,17 @@ export default async function PayrollPage({
                 <dd className="text-right text-status-green">
                   {overtime > 0 ? `+KES ${overtime.toLocaleString()}` : "—"}
                 </dd>
+                <dt className="text-xs text-muted">Night shifts</dt>
+                <dd className="text-right text-status-green">
+                  {night > 0 ? `+KES ${night.toLocaleString()}` : "—"}
+                </dd>
                 <dt className="text-xs text-muted">Deductions</dt>
                 <dd className="text-right text-status-red">
                   {deducted > 0 ? `-KES ${deducted.toLocaleString()}` : "—"}
                 </dd>
                 <dt className="text-xs text-muted">Net</dt>
                 <dd className="text-right font-medium">
-                  {salary != null ? `KES ${netPay(base, bonuses, deducted, overtime).toLocaleString()}` : "—"}
+                  {salary != null ? `KES ${netPay(base, bonuses, deducted, overtime, night).toLocaleString()}` : "—"}
                 </dd>
               </dl>
               <div className="border-t border-border pt-3 text-right">

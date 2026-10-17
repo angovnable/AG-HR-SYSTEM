@@ -27,6 +27,8 @@ type ClockResult =
       non_deductible_reason?: string | null;
       /** The authoritative time the event was recorded at (0032) — the server's clock for a live tap. */
       recorded_at?: string;
+      /** Phase 31: this clock-in belongs to the employee's night shift — never late, no attendance row. */
+      night_shift?: boolean;
       /** True when this tap had already been recorded (a retry or an accidental double-tap). */
       duplicate?: boolean;
     }
@@ -259,6 +261,19 @@ export function ClockInWidget({
       setMessage({
         tone: "info",
         text: `Already recorded${atText}.`,
+      });
+      return;
+    }
+
+    // Phase 31: an evening clock-in on a night-shift date is the shift's evidence,
+    // not the day shift: it is never late and the admin decides the shift afterwards.
+    if (result.night_shift) {
+      setMessage({
+        tone: "success",
+        text:
+          eventType === "clock_out"
+            ? `Clocked out${atText}.`
+            : `Clocked in${atText} for your night shift — no lateness applies.`,
       });
       return;
     }

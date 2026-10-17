@@ -7,7 +7,7 @@ import { periodBounds } from "./period";
  * Phase 21 (FR-NTF-04) — the employee's month-to-date pay figures.
  *
  * Same rules as the payslip: reversed rows are excluded, and
- * net = base + bonuses + overtime − deductions via netPay(), so the "This month" card
+ * net = base + bonuses + overtime + night shifts − deductions via netPay(), so the "This month" card
  * cannot disagree with the payslip page for the same month.
  */
 export type MonthSummary = {
@@ -17,11 +17,14 @@ export type MonthSummary = {
   bonuses: number;
   /** Phase 30: approved, non-reversed overtime so far. */
   overtime: number;
+  /** Phase 31: approved, non-reversed night shifts so far. */
+  nightShift: number;
   deductions: number;
-  /** Base + bonuses + overtime − deductions so far. Null when no base salary is set. */
+  /** Base + bonuses + overtime + night shifts − deductions so far. Null when no base salary is set. */
   net: number | null;
   bonusCount: number;
   overtimeCount: number;
+  nightShiftCount: number;
   deductionCount: number;
   /** Phase 28: how many of the deductions are absent days converted from lateness. */
   convertedCount: number;
@@ -36,6 +39,8 @@ export function summarizeMonth(input: {
   bonuses: Money[];
   /** Phase 30: rows with status 'approved' only (the loader filters); reversed ones are dropped here. */
   overtime?: Money[];
+  /** Phase 31: rows with status 'approved' only (the loader filters); reversed ones are dropped here. */
+  nightShifts?: Money[];
   deductions: Money[];
 }): MonthSummary {
   const live = (rows: Money[]) => rows.filter((r) => !r.is_reversed);
@@ -45,6 +50,8 @@ export function summarizeMonth(input: {
   const bonusRows = live(input.bonuses);
   const deductionRows = live(input.deductions);
   const overtimeRows = live(input.overtime ?? []);
+  const nightRows = live(input.nightShifts ?? []);
+  const nightShift = sum(nightRows);
   const bonuses = sum(bonusRows);
   const overtime = sum(overtimeRows);
   const deductions = sum(deductionRows);
@@ -57,10 +64,12 @@ export function summarizeMonth(input: {
     base,
     bonuses,
     overtime,
+    nightShift,
     deductions,
-    net: hasSalary ? netPay(base, bonuses, deductions, overtime) : null,
+    net: hasSalary ? netPay(base, bonuses, deductions, overtime, nightShift) : null,
     bonusCount: bonusRows.length,
     overtimeCount: overtimeRows.length,
+    nightShiftCount: nightRows.length,
     deductionCount: deductionRows.length,
     convertedCount: deductionRows.filter((r) => r.converted_from_lateness === true).length,
   };
@@ -74,7 +83,7 @@ export async function loadMonthSummary(
   period: string,
 ): Promise<MonthSummary> {
   const { start, end } = periodBounds(period);
-  const [bonusResult, deductionResult, overtimeResult] = await Promise.all([
+  const [bonusResult, deductionResult, overtimeResult, nightResult] = await Promise.all([
     supabase
       .from("bonuses")
       .select("amount, is_reversed")
@@ -92,6 +101,12 @@ export async function loadMonthSummary(
       .eq("employee_id", employeeId)
       .eq("pay_period", period)
       .eq("status", "approved"),
+    supabase
+      .from("night_shifts")
+      .select("amount, is_reversed")
+      .eq("employee_id", employeeId)
+      .eq("pay_period", period)
+      .eq("status", "approved"),
   ]);
 
   return summarizeMonth({
@@ -99,6 +114,7 @@ export async function loadMonthSummary(
     baseSalary,
     bonuses: bonusResult.data ?? [],
     overtime: (overtimeResult.data ?? []).map((o) => ({ amount: o.amount ?? 0, is_reversed: o.is_reversed })),
+    nightShifts: (nightResult.data ?? []).map((n) => ({ amount: n.amount ?? 0, is_reversed: n.is_reversed })),
     deductions: deductionResult.data ?? [],
   });
 }

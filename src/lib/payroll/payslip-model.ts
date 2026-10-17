@@ -16,8 +16,11 @@ import { formatMinutes } from "../overtime/calc";
  *    about 40 characters.
  *  - Overtime (Phase 30) is one grouped earnings line: "Overtime × 2 (3 hrs 30
  *    min)", with the dates underneath. Reversed overtime never reaches it.
- *  - Totals sum in integer cents, and net = base + bonuses + overtime −
- *    deductions via netPay(), the same function the payroll page and CSV use.
+ *  - Night shifts (Phase 31) are one grouped earnings line: "Night shift × 3",
+ *    with the dates underneath. Reversed night shifts never reach it.
+ *  - Totals sum in integer cents, and net = base + bonuses + overtime + night
+ *    shifts − deductions via netPay(), the same function the payroll page and
+ *    CSV use.
  */
 
 export const REASON_PREVIEW_CHARS = 40;
@@ -47,6 +50,12 @@ export type RawOvertime = {
   work_date: string; // YYYY-MM-DD
   /** Paid minutes (already capped at the daily maximum). */
   minutes: number;
+  amount: number;
+};
+
+/** One approved, non-reversed night shift (live row or snapshot line). */
+export type RawNightShift = {
+  work_date: string; // YYYY-MM-DD — the date the shift STARTS
   amount: number;
 };
 
@@ -90,6 +99,16 @@ export type OvertimeGroup = {
   amount: number;
 };
 
+export type NightShiftGroup = {
+  /** "Night shift × 3" */
+  label: string;
+  /** "3 Oct, 10 Oct, 17 Oct" — capped like the deduction dates. */
+  dateText: string;
+  dates: string[];
+  count: number;
+  amount: number;
+};
+
 export type PayslipModel = {
   period: string; // YYYY-MM
   periodLabel: string; // "September 2026"
@@ -103,14 +122,17 @@ export type PayslipModel = {
   /** Phase 30: the single grouped overtime line, or null when there is none. */
   overtime: OvertimeGroup | null;
   totalOvertime: number;
-  /** Base salary + bonuses + overtime. */
+  /** Phase 31: the single grouped night-shift line, or null when there is none. */
+  nightShift: NightShiftGroup | null;
+  totalNightShift: number;
+  /** Base salary + bonuses + overtime + night shifts. */
   earnings: number;
   deductions: DeductionGroup[];
   /** Number of individual (ungrouped) deduction rows behind `deductions`. */
   deductionCount: number;
   totalDeductions: number;
   netPay: number;
-  /** Reversed deductions + reversed bonuses, for the single footnote. */
+  /** Reversed deductions, bonuses, overtime and night shifts, for the single footnote. */
   reversedCount: number;
 };
 
@@ -304,6 +326,19 @@ export function groupOvertime(rows: RawOvertime[]): OvertimeGroup | null {
   };
 }
 
+/** Groups a month's approved night shifts into the one payslip line. Null when there is none. */
+export function groupNightShifts(rows: RawNightShift[]): NightShiftGroup | null {
+  if (rows.length === 0) return null;
+  const sorted = [...rows].sort((a, b) => a.work_date.localeCompare(b.work_date));
+  return {
+    label: `Night shift × ${sorted.length}`,
+    dateText: listDates(sorted.map((r) => r.work_date)),
+    dates: sorted.map((r) => r.work_date),
+    count: sorted.length,
+    amount: sumCents(sorted.map((r) => r.amount)),
+  };
+}
+
 export function toBonusLine(b: RawBonus): BonusLine {
   const categoryLabel = BONUS_CATEGORY_LABEL[b.category as BonusCategory] ?? capitalise(b.category);
   const reason = b.reason.trim();
@@ -329,6 +364,8 @@ export type BuildPayslipInput = {
   bonuses: RawBonus[];
   /** Phase 30: approved, non-reversed overtime only. Omit for none. */
   overtime?: RawOvertime[];
+  /** Phase 31: approved, non-reversed night shifts only. Omit for none. */
+  nightShifts?: RawNightShift[];
   reversedCount: number;
   /** True while the month has no closed snapshot for this employee. */
   provisional: boolean;
@@ -336,13 +373,15 @@ export type BuildPayslipInput = {
    * For a closed month, the totals stored in the snapshot. They are the
    * authoritative frozen figures; when present they win over a re-sum.
    */
-  frozenTotals?: { bonuses: number; deductions: number; overtime?: number };
+  frozenTotals?: { bonuses: number; deductions: number; overtime?: number; nightShift?: number };
 };
 
 export function buildPayslipModel(input: BuildPayslipInput): PayslipModel {
   const bonuses = input.bonuses.map(toBonusLine);
   const overtimeRows = input.overtime ?? [];
   const totalOvertime = input.frozenTotals?.overtime ?? sumCents(overtimeRows.map((o) => o.amount));
+  const nightRows = input.nightShifts ?? [];
+  const totalNightShift = input.frozenTotals?.nightShift ?? sumCents(nightRows.map((n) => n.amount));
   const totalBonuses = input.frozenTotals?.bonuses ?? sumCents(input.bonuses.map((b) => b.amount));
   const totalDeductions = input.frozenTotals?.deductions ?? sumCents(input.deductions.map((d) => d.amount));
   const hasSalary = input.baseSalary != null;
@@ -358,11 +397,13 @@ export function buildPayslipModel(input: BuildPayslipInput): PayslipModel {
     totalBonuses,
     overtime: groupOvertime(overtimeRows),
     totalOvertime,
-    earnings: (toCents(baseSalary) + toCents(totalBonuses) + toCents(totalOvertime)) / 100,
+    nightShift: groupNightShifts(nightRows),
+    totalNightShift,
+    earnings: (toCents(baseSalary) + toCents(totalBonuses) + toCents(totalOvertime) + toCents(totalNightShift)) / 100,
     deductions: groupDeductions(input.deductions),
     deductionCount: input.deductions.length,
     totalDeductions,
-    netPay: netPay(baseSalary, totalBonuses, totalDeductions, totalOvertime),
+    netPay: netPay(baseSalary, totalBonuses, totalDeductions, totalOvertime, totalNightShift),
     reversedCount: input.reversedCount,
   };
 }

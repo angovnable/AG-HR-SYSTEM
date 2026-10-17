@@ -197,6 +197,17 @@ export function PayslipView({
               )}
             </Line>
           )}
+          {model.nightShift && (
+            <Line label={model.nightShift.label} amount={formatKes(model.nightShift.amount)} note={model.nightShift.dateText}>
+              <p>
+                A night shift you applied for and an administrator approved after it was done. One flat amount is paid
+                per shift, whatever the hours, and it is counted in the month the shift started.
+              </p>
+              {model.nightShift.count > 1 && (
+                <p className="mt-1">Dates: {model.nightShift.dates.map(formatShortDate).join(", ")}</p>
+              )}
+            </Line>
+          )}
           <Total label="Total earnings" amount={formatKes(model.earnings)} />
         </Section>
 

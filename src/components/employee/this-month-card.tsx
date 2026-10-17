@@ -41,6 +41,12 @@ export function ThisMonthCard({ summary, showPayslipLink = true }: { summary: Mo
           <span className="text-status-green">+{kes(summary.overtime)}</span>
         </div>
       )}
+      {summary.nightShiftCount > 0 && (
+        <div className="flex justify-between text-sm">
+          <span className="text-muted">Night shifts ({summary.nightShiftCount})</span>
+          <span className="text-status-green">+{kes(summary.nightShift)}</span>
+        </div>
+      )}
       <div className="flex justify-between text-sm">
         <span className="text-muted">Deductions{summary.deductionCount > 0 ? ` (${summary.deductionCount})` : ""}</span>
         <span className="text-status-red">-{kes(summary.deductions)}</span>
@@ -63,7 +69,7 @@ export function ThisMonthCard({ summary, showPayslipLink = true }: { summary: Mo
           Your base salary hasn&apos;t been set yet, so no net figure is shown.
         </p>
       )}
-      <p className="text-xs text-muted">So far this month — updates as bonuses, overtime and deductions are recorded.</p>
+      <p className="text-xs text-muted">So far this month — updates as bonuses, overtime, night shifts and deductions are recorded.</p>
     </Card>
   );
 }

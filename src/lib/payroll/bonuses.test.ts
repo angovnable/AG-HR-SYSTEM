@@ -41,3 +41,14 @@ describe("money maths", () => {
     expect(netPay(26000, 0.1, 0, 0.2)).toBe(26000.3);
   });
 });
+
+describe("netPay with night shifts (Phase 31)", () => {
+  it("net = base + bonuses + overtime + night shifts − deductions", () => {
+    expect(netPay(26000, 500, 100, 1417, 3000)).toBe(30817);
+    expect(netPay(26000, 0, 0, 0, 2000)).toBe(28000);
+  });
+  it("sums in cents and stays backward compatible", () => {
+    expect(netPay(26000, 0, 0, 0, 0.1 + 0.2)).toBe(26000.3);
+    expect(netPay(26000, 500, 100, 1417)).toBe(27817);
+  });
+});
