@@ -40,7 +40,7 @@ export function LocationOvertimeEditor({ locationId, current }: { locationId: st
         type="time"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        className="h-8 rounded-lg border border-border bg-surface px-2 text-xs outline-none focus:border-primary"
+        className="h-8 rounded-lg border border-border bg-surface px-2 text-xs outline-none focus:border-accent"
       />
       {value !== "" && (
         <button type="button" onClick={() => setValue("")} className="text-xs text-muted underline">

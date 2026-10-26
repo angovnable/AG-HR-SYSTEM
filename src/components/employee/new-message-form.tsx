@@ -38,7 +38,7 @@ export function NewMessageForm({ admins }: { admins: { id: string; full_name: st
             id="admin"
             value={adminId}
             onChange={(e) => setAdminId(e.target.value)}
-            className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+            className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
           >
             {admins.map((a) => (
               <option key={a.id} value={a.id}>

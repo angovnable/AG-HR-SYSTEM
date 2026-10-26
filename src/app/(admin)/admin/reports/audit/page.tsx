@@ -121,7 +121,7 @@ export default async function AuditTrailPage({
             type="date"
             name="start"
             defaultValue={start}
-            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
           />
         </div>
         <div>
@@ -133,7 +133,7 @@ export default async function AuditTrailPage({
             type="date"
             name="end"
             defaultValue={end}
-            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
           />
         </div>
         <div>
@@ -144,7 +144,7 @@ export default async function AuditTrailPage({
             id="action"
             name="action"
             defaultValue={action ?? ""}
-            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
           >
             <option value="">All actions</option>
             {KNOWN_ACTIONS.map((a) => (

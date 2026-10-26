@@ -108,7 +108,7 @@ export function NewConversationForm({
               id="employee"
               value={employeeId}
               onChange={(e) => setEmployeeId(e.target.value)}
-              className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+              className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
             >
               {employees.map((emp) => (
                 <option key={emp.id} value={emp.id}>
@@ -126,7 +126,7 @@ export function NewConversationForm({
               id="department"
               value={department}
               onChange={(e) => setDepartment(e.target.value)}
-              className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+              className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
             >
               {departments.map((d) => (
                 <option key={d.id} value={d.id}>

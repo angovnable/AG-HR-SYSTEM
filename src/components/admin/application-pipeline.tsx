@@ -226,7 +226,7 @@ function ApplicationCard({
               value={application.status}
               disabled={statusLoading}
               onChange={(e) => handleStatusChange(e.target.value as Exclude<ApplicationStatus, "hired">)}
-              className="h-9 rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-primary"
+              className="h-9 rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-accent"
             >
               {MOVABLE_STATUSES.map((s) => (
                 <option key={s} value={s}>
@@ -243,7 +243,7 @@ function ApplicationCard({
           <button
             type="button"
             onClick={handleDownloadResume}
-            className="inline-flex items-center gap-1 text-primary hover:underline"
+            className="inline-flex items-center gap-1 text-accent hover:underline"
           >
             <Download className="h-3.5 w-3.5" /> Resume
           </button>
@@ -254,7 +254,7 @@ function ApplicationCard({
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={uploading}
-          className="inline-flex items-center gap-1 text-primary hover:underline disabled:opacity-50"
+          className="inline-flex items-center gap-1 text-accent hover:underline disabled:opacity-50"
         >
           <Upload className="h-3.5 w-3.5" /> {uploading ? "Uploading…" : "Upload resume"}
         </button>
@@ -367,7 +367,7 @@ function InterviewRow({
             id={`score-${interview.id}`}
             value={score}
             onChange={(e) => setScore(e.target.value)}
-            className="h-8 rounded-lg border border-border bg-surface px-2 text-xs outline-none focus:border-primary"
+            className="h-8 rounded-lg border border-border bg-surface px-2 text-xs outline-none focus:border-accent"
           >
             <option value="">—</option>
             {[1, 2, 3, 4, 5].map((n) => (
@@ -451,7 +451,7 @@ function ScheduleInterviewForm({
           id={`interviewer-${applicationId}`}
           value={interviewerId}
           onChange={(e) => setInterviewerId(e.target.value)}
-          className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+          className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
         >
           <option value="">Unassigned</option>
           {interviewers.map((i) => (
@@ -550,7 +550,7 @@ function HireForm({
             id={`location-${applicationId}`}
             value={workLocationId}
             onChange={(e) => setWorkLocationId(e.target.value)}
-            className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+            className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
           >
             <option value="">Unassigned</option>
             {workLocations.map((w) => (
@@ -575,7 +575,7 @@ function HireForm({
             id={`employment-${applicationId}`}
             value={employmentType}
             onChange={(e) => setEmploymentType(e.target.value as EmploymentType)}
-            className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+            className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
           >
             {EMPLOYMENT_TYPES.map((t) => (
               <option key={t} value={t}>

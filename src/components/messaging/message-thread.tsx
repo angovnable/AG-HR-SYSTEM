@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ImagePlus, Send } from "lucide-react";
+import { Ban, ImagePlus, Send, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { getMessageImageUrl, sendMessage } from "@/lib/messaging/actions";
+import { deleteMessageForEveryone, getMessageImageUrl, sendMessage } from "@/lib/messaging/actions";
 import type { Database } from "@/lib/types/database.types";
 
 type Message = Database["public"]["Tables"]["messages"]["Row"];
@@ -45,12 +45,21 @@ export function MessageThread({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  // Merge by id: a message that is already on screen is REPLACED by the
+  // incoming copy, so a "Delete for everyone" (an UPDATE) or a catch-up fetch
+  // after a reconnect turns the bubble into its tombstone instead of being
+  // ignored as "already known".
   const addMessages = useCallback((incoming: Message[]) => {
     setMessages((prev) => {
-      const known = new Set(prev.map((m) => m.id));
-      const fresh = incoming.filter((m) => !known.has(m.id));
-      if (fresh.length === 0) return prev;
-      return [...prev, ...fresh].sort((a, b) => a.created_at.localeCompare(b.created_at));
+      const byId = new Map(prev.map((m) => [m.id, m]));
+      let changed = false;
+      for (const m of incoming) {
+        const existing = byId.get(m.id);
+        if (!existing || existing.deleted_at !== m.deleted_at) changed = true;
+        byId.set(m.id, m);
+      }
+      if (!changed) return prev;
+      return [...byId.values()].sort((a, b) => a.created_at.localeCompare(b.created_at));
     });
   }, []);
 
@@ -63,6 +72,11 @@ export function MessageThread({
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` },
+        (payload) => addMessages([payload.new as Message]),
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` },
         (payload) => addMessages([payload.new as Message]),
       )
       .subscribe(async (status) => {
@@ -133,7 +147,7 @@ export function MessageThread({
   }
 
   return (
-    <div className="flex h-[70vh] flex-col">
+    <div className="flex h-[70dvh] flex-col">
       <div className="flex-1 space-y-3 overflow-y-auto px-1 py-2">
         {messages.map((message) => (
           <MessageBubble
@@ -141,6 +155,13 @@ export function MessageThread({
             message={message}
             isMine={message.sender_id === currentProfileId}
             senderName={senderNames[message.sender_id] ?? "Unknown"}
+            onDeleted={(id) =>
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === id ? { ...m, body: null, image_url: null, deleted_at: new Date().toISOString() } : m,
+                ),
+              )
+            }
           />
         ))}
         <div ref={bottomRef} />
@@ -180,7 +201,7 @@ export function MessageThread({
             }}
             placeholder="Write a message…"
             rows={1}
-            className="h-10 flex-1 resize-none rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
+            className="h-10 flex-1 resize-none rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
           />
           <Button onClick={() => handleSend()} disabled={sending || !body.trim()} aria-label="Send">
             <Send size={16} strokeWidth={2} />
@@ -199,12 +220,18 @@ function MessageBubble({
   message,
   isMine,
   senderName,
+  onDeleted,
 }: {
   message: Message;
   isMine: boolean;
   senderName: string;
+  onDeleted: (id: string) => void;
 }) {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const isDeleted = !!message.deleted_at;
 
   useEffect(() => {
     if (!message.image_url) return;
@@ -217,37 +244,97 @@ function MessageBubble({
     };
   }, [message.image_url]);
 
+  async function handleDelete() {
+    setDeleting(true);
+    setDeleteError(null);
+    const result = await deleteMessageForEveryone(message.id);
+    setDeleting(false);
+    if (!result.ok) {
+      setDeleteError(result.error);
+      return;
+    }
+    setConfirming(false);
+    onDeleted(message.id);
+  }
+
   return (
     <div className={cn("flex flex-col", isMine ? "items-end" : "items-start")}>
       {!isMine && <span className="mb-0.5 px-1 text-xs text-muted">{senderName}</span>}
-      <div
-        className={cn(
-          "max-w-[80%] rounded-2xl px-3 py-2 text-sm",
-          isMine ? "bg-primary text-primary-foreground" : "bg-surface border border-border",
+      {isDeleted ? (
+        <div className="flex max-w-[80%] items-center gap-1.5 rounded-2xl border border-dashed border-border px-3 py-2 text-sm italic text-muted">
+          <Ban size={14} strokeWidth={2} />
+          {isMine ? "You deleted this message" : "This message was deleted"}
+        </div>
+      ) : (
+        <div
+          className={cn(
+            "max-w-[80%] rounded-2xl px-3 py-2 text-sm",
+            isMine ? "bg-primary text-primary-foreground" : "bg-surface border border-border",
+          )}
+        >
+          {message.image_url && (
+            <>
+              {imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element -- signed URL, not a static/optimizable asset
+                <img src={imageUrl} alt="Attachment" className="mb-1 max-h-64 rounded-lg object-cover" />
+              ) : (
+                <div className="mb-1 flex h-24 w-40 items-center justify-center rounded-lg bg-background text-xs text-muted">
+                  Loading image…
+                </div>
+              )}
+            </>
+          )}
+          {message.body && <p className="whitespace-pre-wrap">{message.body}</p>}
+        </div>
+      )}
+      <div className="mt-0.5 flex items-center gap-2 px-1 text-[11px] text-muted">
+        <span>
+          {new Date(message.created_at).toLocaleString(undefined, {
+            hour: "numeric",
+            minute: "2-digit",
+            month: "short",
+            day: "numeric",
+          })}
+        </span>
+        {isMine && !isDeleted && !confirming && (
+          <button
+            type="button"
+            onClick={() => setConfirming(true)}
+            aria-label="Delete message"
+            className="flex items-center gap-1 rounded px-1 py-0.5 hover:text-status-red"
+          >
+            <Trash2 size={12} strokeWidth={2} />
+            Delete
+          </button>
         )}
-      >
-        {message.image_url && (
-          <>
-            {imageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element -- signed URL, not a static/optimizable asset
-              <img src={imageUrl} alt="Attachment" className="mb-1 max-h-64 rounded-lg object-cover" />
-            ) : (
-              <div className="mb-1 flex h-24 w-40 items-center justify-center rounded-lg bg-background text-xs text-muted">
-                Loading image…
-              </div>
-            )}
-          </>
-        )}
-        {message.body && <p className="whitespace-pre-wrap">{message.body}</p>}
       </div>
-      <span className="mt-0.5 px-1 text-[11px] text-muted">
-        {new Date(message.created_at).toLocaleString(undefined, {
-          hour: "numeric",
-          minute: "2-digit",
-          month: "short",
-          day: "numeric",
-        })}
-      </span>
+      {confirming && !isDeleted && (
+        <div className="mt-1 max-w-[80%] rounded-lg border border-border bg-surface p-2 text-xs shadow-sm">
+          <p className="mb-2 text-foreground">Delete for everyone? This removes it for you and the other person.</p>
+          {deleteError && <p className="mb-2 text-status-red">{deleteError}</p>}
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setConfirming(false);
+                setDeleteError(null);
+              }}
+              disabled={deleting}
+              className="rounded-md border border-border px-2.5 py-1.5 font-medium text-foreground/80 hover:bg-background disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={deleting}
+              className="rounded-md bg-status-red px-2.5 py-1.5 font-medium text-white disabled:opacity-50"
+            >
+              {deleting ? "Deleting…" : "Delete for everyone"}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

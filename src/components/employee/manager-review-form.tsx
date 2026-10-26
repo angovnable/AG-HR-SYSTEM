@@ -97,7 +97,7 @@ export function ManagerReviewForm({
                   [kpi.id]: { ...prev[kpi.id], score: e.target.value },
                 }))
               }
-              className="h-10 w-24 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary disabled:opacity-60"
+              className="h-10 w-24 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent disabled:opacity-60"
             />
             <input
               type="text"
@@ -110,7 +110,7 @@ export function ManagerReviewForm({
                   [kpi.id]: { ...prev[kpi.id], comment: e.target.value },
                 }))
               }
-              className="h-10 flex-1 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary disabled:opacity-60"
+              className="h-10 flex-1 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent disabled:opacity-60"
             />
           </div>
         </div>
@@ -125,7 +125,7 @@ export function ManagerReviewForm({
           disabled={readOnly}
           value={overallScore}
           onChange={(e) => setOverallScore(e.target.value)}
-          className="h-10 w-24 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary disabled:opacity-60"
+          className="h-10 w-24 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent disabled:opacity-60"
         />
       </div>
 
@@ -137,7 +137,7 @@ export function ManagerReviewForm({
           value={comments}
           onChange={(e) => setComments(e.target.value)}
           rows={3}
-          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary disabled:opacity-60"
+          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-accent disabled:opacity-60"
         />
       </div>
 

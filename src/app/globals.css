@@ -10,6 +10,17 @@
   --color-primary-hover: #173d4a;
   --color-primary-foreground: #ffffff;
 
+  /* Secondary + accent (the "complement"). Defaults here; each organisation can
+     override all three primary/secondary/accent colours — <ThemeStyle> writes a
+     :root rule after this one (src/lib/branding/theme.ts). Keep the defaults in
+     step with DEFAULT_THEME. */
+  --color-secondary: #e3eef1;
+  --color-secondary-hover: #d2dbdd;
+  --color-secondary-foreground: #1a1f2b;
+  --color-accent: #2b7a93;
+  --color-accent-hover: #226275;
+  --color-accent-foreground: #ffffff;
+
   /* Neutral base */
   --color-background: #f7f8fa;
   --color-surface: #ffffff;
@@ -30,6 +41,12 @@
   --color-primary: var(--color-primary);
   --color-primary-hover: var(--color-primary-hover);
   --color-primary-foreground: var(--color-primary-foreground);
+  --color-secondary: var(--color-secondary);
+  --color-secondary-hover: var(--color-secondary-hover);
+  --color-secondary-foreground: var(--color-secondary-foreground);
+  --color-accent: var(--color-accent);
+  --color-accent-hover: var(--color-accent-hover);
+  --color-accent-foreground: var(--color-accent-foreground);
   --color-background: var(--color-background);
   --color-surface: var(--color-surface);
   --color-foreground: var(--color-foreground);
@@ -84,4 +101,57 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+
+/* ------------------------------------------------------------------
+ * iOS / mobile Safari hardening
+ * ------------------------------------------------------------------ */
+
+/* Safari enlarges text on rotation unless told not to. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* No grey flash on tap, and no double-tap-to-zoom delay on controls. */
+a,
+button,
+input,
+select,
+textarea,
+label,
+summary {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* iOS Safari zooms the whole page when a field under 16px is focused, and
+   never zooms back out. Keep every field at 16px on phones (unlayered, so it
+   wins over Tailwind's text-sm utility). */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* iOS draws date/time inputs as wider, differently-shaped controls that
+   overflow their card; make them behave like the other fields. */
+input[type="date"],
+input[type="time"],
+input[type="month"],
+input[type="datetime-local"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.5rem;
+  background-color: var(--color-surface);
+}
+
+/* Don't let iOS bounce-scroll the page behind an open dialog/sheet. */
+body {
+  overscroll-behavior-y: none;
 }

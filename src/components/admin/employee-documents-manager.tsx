@@ -162,7 +162,7 @@ export function EmployeeDocumentsManager({
             id="docType"
             value={documentType}
             onChange={(e) => setDocumentType(e.target.value as DocumentType)}
-            className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+            className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
           >
             {UPLOADABLE_TYPES.map((type) => (
               <option key={type} value={type}>

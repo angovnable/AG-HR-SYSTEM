@@ -198,7 +198,7 @@ export default async function OvertimePage({
               type="month"
               name="month"
               defaultValue={month}
-              className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+              className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
             />
             <button type="submit" className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium">
               View

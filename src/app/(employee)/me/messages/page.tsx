@@ -30,7 +30,7 @@ export default async function EmployeeMessagesPage() {
       <InboxLiveUpdates />
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">Messages</h1>
-        <Link href="/me/messages/new" className="text-sm font-medium text-primary hover:underline">
+        <Link href="/me/messages/new" className="text-sm font-medium text-accent hover:underline">
           Message Admin
         </Link>
       </div>

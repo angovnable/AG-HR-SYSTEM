@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- short-lived signed Supabase URL; next/image adds nothing here */
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
+import { Amount, SalaryToggle } from "@/components/employee/salary-visibility";
 import { periodBounds } from "@/lib/payroll/period";
 import {
   explainDeductionGroup,
@@ -42,7 +43,7 @@ function Line({
         <span className="block text-sm">{label}</span>
         {note && <span className="mt-0.5 block text-xs text-muted">{note}</span>}
       </span>
-      <span className="shrink-0 text-right text-sm tabular-nums">{amount}</span>
+      <Amount className="shrink-0 text-right text-sm tabular-nums" value={amount} />
     </>
   );
 
@@ -83,7 +84,7 @@ function Total({ label, amount }: { label: string; amount: string }) {
   return (
     <div className="flex justify-between pt-2 text-sm font-semibold">
       <span>{label}</span>
-      <span className="tabular-nums">{amount}</span>
+      <Amount className="tabular-nums" value={amount} />
     </div>
   );
 }
@@ -159,19 +160,24 @@ export function PayslipView({
           </div>
         </div>
 
+        {/* Pay figures start hidden for the employee; the eye button reveals them. */}
+        <div className="-mb-3 flex justify-end">
+          <SalaryToggle />
+        </div>
+
         {/* Summary strip */}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <div className="rounded-lg bg-background px-3 py-2.5">
             <p className="text-[10px] uppercase tracking-wider text-muted">Earnings</p>
-            <p className="text-right text-base font-semibold tabular-nums">{formatKes(model.earnings)}</p>
+            <p className="text-right text-base font-semibold tabular-nums"><Amount value={formatKes(model.earnings)} /></p>
           </div>
           <div className="rounded-lg bg-background px-3 py-2.5">
             <p className="text-[10px] uppercase tracking-wider text-muted">Deductions</p>
-            <p className="text-right text-base font-semibold tabular-nums">{formatKes(model.totalDeductions)}</p>
+            <p className="text-right text-base font-semibold tabular-nums"><Amount value={formatKes(model.totalDeductions)} /></p>
           </div>
           <div className="rounded-lg px-3 py-2.5 text-white" style={{ backgroundColor: accent }}>
             <p className="text-[10px] uppercase tracking-wider opacity-90">Net pay</p>
-            <p className="text-right text-base font-semibold tabular-nums">{formatKes(model.netPay)}</p>
+            <p className="text-right text-base font-semibold tabular-nums"><Amount value={formatKes(model.netPay)} /></p>
           </div>
         </div>
 

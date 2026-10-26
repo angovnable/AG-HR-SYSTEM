@@ -271,7 +271,7 @@ export function ClosuresManager({
                   required
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-primary"
+                  className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-accent"
                   placeholder="This closure has started or covers days that have passed, so changing it rewrites leave balances."
                 />
                 <p className="mt-1 text-xs text-muted">Recorded in the audit trail.</p>

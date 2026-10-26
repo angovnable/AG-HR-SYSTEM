@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 import { checkBrandColor } from "./color";
+import { checkTheme } from "./theme";
+import { normalizeHex } from "./color";
 import { checkLogoFile, logoContentType, logoPath, LOGO_BUCKET, otherLogoPath } from "./logo";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
@@ -13,6 +15,39 @@ const MAX_ADDRESS_LENGTH = 200;
 
 function refresh() {
   revalidatePath("/admin/settings");
+}
+
+/**
+ * Change request 7 — the organisation's three theme colours. The readability
+ * rules (checkTheme) are enforced here, server-side, not trusted from the form;
+ * the database function then validates the format and writes + audits in one
+ * transaction. An empty value resets that colour to the platform default.
+ * revalidatePath("/", "layout") re-renders every page with the new colours.
+ */
+export async function updateThemeColors(input: {
+  primary: string;
+  secondary: string;
+  accent: string;
+}): Promise<{ ok: true } | { ok: false; error: string; fieldErrors?: Partial<Record<"primary" | "secondary" | "accent", string>> }> {
+  const requester = await requireProfile();
+  requireRole(requester, [...ADMIN_ROLES]);
+
+  const check = checkTheme(input);
+  if (!check.ok) {
+    return { ok: false, error: "Some colours need changing before they can be saved.", fieldErrors: check.errors };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("update_organization_theme", {
+    p_primary: normalizeHex(input.primary),
+    p_secondary: normalizeHex(input.secondary),
+    p_accent: normalizeHex(input.accent),
+  });
+  if (error) return { ok: false, error: error.message };
+
+  refresh();
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 /** FR-BRD-03 — brand colour (contrast-checked) and the payslip address line. */

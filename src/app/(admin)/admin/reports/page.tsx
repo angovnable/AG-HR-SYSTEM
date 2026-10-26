@@ -86,14 +86,14 @@ export default async function ReportsPage({
             type="date"
             name="start"
             defaultValue={start}
-            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
           />
           <span className="text-sm text-muted">to</span>
           <input
             type="date"
             name="end"
             defaultValue={end}
-            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
           />
           <button type="submit" className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium">
             View

@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { getCurrentProfile, requireProfile, requireRole } from "@/lib/auth/session";
 import { generateTemporaryPassword } from "@/lib/auth/temp-password";
 import { sendTemporaryPasswordEmail } from "@/lib/auth/send-temp-password-email";
+import { canResetPassword } from "@/lib/auth/password-reset-rules";
 import type { EmploymentType, Role } from "@/lib/types/enums";
 
 type ActionResult =
@@ -254,6 +255,99 @@ export async function setEmployeeStatus(
 
   revalidatePath("/admin/employees");
   return { ok: true };
+}
+
+/**
+ * Admin-regenerated password. Generates a fresh temporary password in exactly
+ * the same format as the one given at account creation (FR-AUTH-02), sets it on
+ * the auth account, and flags the profile must_change_password so the employee
+ * is forced to choose their own password at next sign-in (FR-AUTH-03) — any
+ * session they already have is also sent to /change-password on its next page
+ * load, because requireProfile() checks that flag.
+ *
+ * The new password is returned ONCE, to the admin who asked for it, to hand to
+ * the employee (no email provider is connected yet — see
+ * send-temp-password-email.ts; once one is, the email goes out from here
+ * automatically and the on-screen copy can be dropped). It is never stored.
+ * Everything privileged happens server-side with the service-role client after
+ * the permission checks below, and every reset is written to the audit log.
+ */
+export async function resetEmployeePassword(
+  employeeId: string,
+): Promise<
+  | { ok: true; temporaryPassword: string; emailed: boolean; fullName: string }
+  | { ok: false; error: string }
+> {
+  const requester = await requireProfile();
+  requireRole(requester, ["org_admin", "hr_admin", "super_admin"]);
+
+  if (employeeId === requester.id) {
+    return { ok: false, error: "Use Change password to change your own password." };
+  }
+
+  // Read the target with the requester's own RLS-scoped client: an admin can
+  // only ever see profiles in their own organization (Super Admin: all), so a
+  // forged id from another organization simply comes back empty.
+  const scoped = await createClient();
+  const { data: target } = await scoped
+    .from("profiles")
+    .select("id, organization_id, full_name, email, role, status")
+    .eq("id", employeeId)
+    .maybeSingle<{
+      id: string;
+      organization_id: string;
+      full_name: string;
+      email: string;
+      role: Role;
+      status: "active" | "inactive";
+    }>();
+
+  if (!target) return { ok: false, error: "Employee not found." };
+  if (requester.role !== "super_admin" && target.organization_id !== requester.organization_id) {
+    return { ok: false, error: "Employee not found." };
+  }
+  if (!canResetPassword(requester.role, target.role)) {
+    return { ok: false, error: `Your role cannot reset a ${target.role.replace("_", " ")} password.` };
+  }
+  if (target.status !== "active") {
+    return { ok: false, error: "This account is deactivated. Reactivate it before resetting the password." };
+  }
+
+  const admin = createAdminClient();
+
+  // Flag first: if the password update below failed, the worst outcome is an
+  // unnecessary "choose a new password" prompt — never an account that keeps a
+  // password the admin believed they had replaced.
+  const { error: flagError } = await admin
+    .from("profiles")
+    .update({ must_change_password: true })
+    .eq("id", target.id);
+  if (flagError) return { ok: false, error: flagError.message };
+
+  const temporaryPassword = generateTemporaryPassword();
+  const { error: passwordError } = await admin.auth.admin.updateUserById(target.id, {
+    password: temporaryPassword,
+  });
+  if (passwordError) return { ok: false, error: passwordError.message };
+
+  // Audit trail (who reset whose password, when) — never the password itself.
+  await admin.from("audit_log").insert({
+    organization_id: target.organization_id,
+    actor_id: requester.id,
+    action: "password_reset",
+    target_table: "profiles",
+    target_id: target.id,
+    metadata: { target_role: target.role },
+  });
+
+  const { sent } = await sendTemporaryPasswordEmail({
+    to: target.email,
+    fullName: target.full_name,
+    temporaryPassword,
+  });
+
+  revalidatePath(`/admin/employees/${target.id}`);
+  return { ok: true, temporaryPassword, emailed: sent, fullName: target.full_name };
 }
 
 /**

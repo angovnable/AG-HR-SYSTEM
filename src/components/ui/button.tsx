@@ -9,7 +9,7 @@ const VARIANT_CLASSES: Record<Variant, string> = {
   primary:
     "bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover hover:shadow disabled:bg-primary/50 disabled:shadow-none",
   secondary:
-    "bg-surface text-foreground border border-border hover:bg-background disabled:opacity-50",
+    "bg-secondary text-secondary-foreground border border-border hover:bg-secondary-hover disabled:opacity-50",
   danger:
     "bg-status-red text-white shadow-sm hover:bg-status-red/90 hover:shadow disabled:bg-status-red/50 disabled:shadow-none",
   ghost:
@@ -22,7 +22,7 @@ const SIZE_CLASSES: Record<Size, string> = {
 };
 
 const FOCUS_RING =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
 
 export const Button = forwardRef<
   HTMLButtonElement,

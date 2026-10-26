@@ -117,7 +117,7 @@ export function PerformanceManager({
             value={cycle}
             onChange={(e) => handleCycleChange(e.target.value as ReviewCycle)}
             disabled={cycleSaving}
-            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
           >
             <option value="quarterly">Quarterly</option>
             <option value="annual">Annual</option>
@@ -204,7 +204,7 @@ export function PerformanceManager({
               id="kpiDept"
               value={departmentId}
               onChange={(e) => setDepartmentId(e.target.value)}
-              className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+              className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
             >
               <option value="">Org-wide</option>
               {departments.map((d) => (
@@ -220,7 +220,7 @@ export function PerformanceManager({
               id="kpiTargetType"
               value={targetType}
               onChange={(e) => setTargetType(e.target.value as KpiTargetType)}
-              className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+              className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
             >
               {TARGET_TYPES.map((t) => (
                 <option key={t} value={t}>

@@ -61,7 +61,7 @@ export default async function LeaveBalancesPage({
             name="year"
             defaultValue={year}
             aria-label="Year"
-            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
           >
             {years.map((y) => (
               <option key={y} value={y}>
@@ -73,7 +73,7 @@ export default async function LeaveBalancesPage({
             name="department"
             defaultValue={department ?? ""}
             aria-label="Department"
-            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
           >
             <option value="">All departments</option>
             {departments.map((d) => (

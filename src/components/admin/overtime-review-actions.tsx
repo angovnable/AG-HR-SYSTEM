@@ -12,7 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 
 const INPUT =
-  "h-9 w-full rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-primary disabled:opacity-50";
+  "h-9 w-full rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-accent disabled:opacity-50";
 
 /**
  * Approve / reject one overtime record. Before anything is sent it shows what

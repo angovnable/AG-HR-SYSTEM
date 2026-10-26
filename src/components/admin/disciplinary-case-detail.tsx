@@ -173,7 +173,7 @@ export function DisciplinaryCaseDetail({
             {isOpen && !editingDesc && (
               <button
                 onClick={() => setEditingDesc(true)}
-                className="text-xs text-primary hover:underline"
+                className="text-xs text-accent hover:underline"
               >
                 Edit
               </button>

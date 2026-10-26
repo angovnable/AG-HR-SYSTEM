@@ -180,7 +180,7 @@ export default async function PayrollPage({
               type="month"
               name="month"
               defaultValue={month}
-              className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary sm:w-auto"
+              className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent sm:w-auto"
             />
             <button type="submit" className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium">
               View

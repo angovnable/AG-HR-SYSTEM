@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { confirmOrganizationLogo, removeOrganizationLogo, updateBrandingDetails } from "@/lib/branding/actions";
-import { checkBrandColor, DEFAULT_BRAND_COLOR, normalizeHex, resolveBrandColor } from "@/lib/branding/color";
+import { resolveBrandColor } from "@/lib/branding/color";
 import { checkLogoFileMeta, LOGO_BUCKET, MAX_LOGO_BYTES } from "@/lib/branding/logo";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -24,7 +24,6 @@ export function BrandingForm({
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const [color, setColor] = useState(initial.brandColor ?? "");
   const [address, setAddress] = useState(initial.addressLine ?? "");
   const [logoBusy, setLogoBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -32,14 +31,10 @@ export function BrandingForm({
   const [detailsError, setDetailsError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  const trimmedColor = color.trim();
-  const colorCheck = trimmedColor === "" ? null : checkBrandColor(trimmedColor);
-  // Valid input previews live; an empty field means "default"; a rejected
-  // colour keeps showing the last saved one.
-  const previewColor = resolveBrandColor(
-    trimmedColor === "" ? null : colorCheck?.ok ? trimmedColor : initial.brandColor,
-  );
-  const pickerValue = (normalizeHex(trimmedColor) ?? DEFAULT_BRAND_COLOR).toLowerCase();
+  // The brand colour is edited in the Theme colours card (it is the primary
+  // colour); this form only previews it and passes the saved value through so
+  // saving the address never changes it.
+  const previewColor = resolveBrandColor(initial.brandColor);
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
@@ -99,7 +94,7 @@ export function BrandingForm({
     setDetailsError(null);
     setMessage(null);
     setSaving(true);
-    const result = await updateBrandingDetails({ brandColor: color, addressLine: address });
+    const result = await updateBrandingDetails({ brandColor: initial.brandColor ?? "", addressLine: address });
     setSaving(false);
     if (!result.ok) {
       setDetailsError(result.error);
@@ -114,8 +109,8 @@ export function BrandingForm({
       <div>
         <p className="text-sm font-medium">Branding</p>
         <p className="text-xs text-muted">
-          Your logo and colour appear on employees&apos; payslips. With no logo, the payslip shows your organisation name
-          in the brand colour.
+          Your logo and address line appear on employees&apos; payslips, in your primary colour (set under Theme colours). With no
+          logo, the payslip shows your organisation name.
         </p>
       </div>
 
@@ -163,39 +158,6 @@ export function BrandingForm({
         )}
 
         <div>
-          <Label htmlFor="brandColor">Brand colour</Label>
-          <div className="flex items-center gap-2">
-            <input
-              type="color"
-              aria-label="Pick brand colour"
-              value={pickerValue}
-              onChange={(e) => setColor(e.target.value.toUpperCase())}
-              className="h-10 w-12 cursor-pointer rounded-lg border border-border bg-surface p-1"
-            />
-            <Input
-              id="brandColor"
-              value={color}
-              placeholder={DEFAULT_BRAND_COLOR}
-              maxLength={7}
-              onChange={(e) => setColor(e.target.value)}
-              className="max-w-[140px] font-mono"
-            />
-            {trimmedColor !== "" && (
-              <Button type="button" variant="ghost" onClick={() => setColor("")}>
-                Use default
-              </Button>
-            )}
-          </div>
-          {colorCheck?.ok && (
-            <p className="mt-1 text-xs text-status-green">
-              Readable with white text (contrast {colorCheck.ratio.toFixed(1)}:1).
-            </p>
-          )}
-          {colorCheck && !colorCheck.ok && <p className="mt-1 text-xs text-status-red">{colorCheck.error}</p>}
-          {!colorCheck && <p className="mt-1 text-xs text-muted">Using the default colour.</p>}
-        </div>
-
-        <div>
           <Label htmlFor="addressLine">Address / registration line</Label>
           <Input
             id="addressLine"
@@ -207,7 +169,7 @@ export function BrandingForm({
           <p className="mt-1 text-xs text-muted">One line, printed in the payslip header.</p>
         </div>
 
-        <Button type="submit" loading={saving} disabled={colorCheck != null && !colorCheck.ok}>
+        <Button type="submit" loading={saving}>
           Save branding
         </Button>
       </form>

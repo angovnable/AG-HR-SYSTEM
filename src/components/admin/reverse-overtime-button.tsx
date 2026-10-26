@@ -40,7 +40,7 @@ export function ReverseOvertimeButton({ recordId }: { recordId: string }) {
         placeholder="Reason for reversal"
         value={reason}
         onChange={(e) => setReason(e.target.value)}
-        className="h-8 w-48 rounded-lg border border-border bg-surface px-2 text-xs outline-none focus:border-primary"
+        className="h-8 w-48 rounded-lg border border-border bg-surface px-2 text-xs outline-none focus:border-accent"
       />
       {error && <p className="max-w-56 text-right text-xs text-status-red">{error}</p>}
       <div className="flex gap-2">

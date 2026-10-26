@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { requireProfile, requireRole } from "@/lib/auth/session";
+import { getCurrentProfile, requireProfile, requireRole } from "@/lib/auth/session";
+import { getOrganizationTheme } from "@/lib/branding/queries";
+import { ThemeStyle } from "@/components/theme/theme-style";
+import { DEFAULT_THEME } from "@/lib/branding/theme";
 import { createClient } from "@/lib/supabase/server";
 import { EmployeeShell } from "@/components/employee/employee-shell";
 import { PwaRegister } from "@/components/employee/pwa-register";
@@ -8,9 +11,17 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
 };
 
-export const viewport: Viewport = {
-  themeColor: "#1F4E5F",
-};
+// The browser / phone status bar takes the organisation's primary colour.
+export async function generateViewport(): Promise<Viewport> {
+  const profile = await getCurrentProfile();
+  const theme = profile ? await getOrganizationTheme(await createClient(), profile.organization_id) : DEFAULT_THEME;
+  return {
+    width: "device-width",
+    initialScale: 1,
+    viewportFit: "cover",
+    themeColor: theme.primary,
+  };
+}
 
 export default async function EmployeeLayout({
   children,
@@ -28,8 +39,11 @@ export default async function EmployeeLayout({
     .eq("organization_id", profile.organization_id)
     .single();
 
+  const theme = await getOrganizationTheme(supabase, profile.organization_id);
+
   return (
     <>
+      <ThemeStyle theme={theme} />
       <PwaRegister />
       <EmployeeShell
         profileId={profile.id}

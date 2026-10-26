@@ -186,7 +186,7 @@ export function NotificationBell({ profileId }: { profileId: string }) {
                 <button
                   type="button"
                   onClick={handleMarkAllRead}
-                  className="text-xs font-medium text-primary hover:underline"
+                  className="text-xs font-medium text-accent hover:underline"
                 >
                   Mark all read
                 </button>

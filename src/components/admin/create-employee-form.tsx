@@ -161,7 +161,7 @@ export function CreateEmployeeForm({
               id="role"
               value={role}
               onChange={(e) => setRole(e.target.value as Role)}
-              className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+              className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
             >
               {creatableRoles.map((r) => (
                 <option key={r} value={r}>
@@ -177,7 +177,7 @@ export function CreateEmployeeForm({
             id="workLocation"
             value={workLocationId}
             onChange={(e) => setWorkLocationId(e.target.value)}
-            className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+            className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
           >
             <option value="">Not assigned yet</option>
             {workLocations.map((location) => (

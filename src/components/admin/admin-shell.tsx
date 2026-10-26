@@ -60,7 +60,7 @@ const ROLE_LABEL: Record<Role, string> = {
 };
 
 const FOCUS_RING =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
 
 /**
  * Admin shell (SRS 4.1.3): data-dense, desktop-first content area, but the
@@ -129,7 +129,7 @@ export function AdminShell({
   );
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-dvh">
       <InactivityLogout timeoutMinutes={inactivityTimeoutMinutes} />
 
       {/* Backdrop — mobile/tablet only, shown while the drawer is open */}
@@ -167,7 +167,7 @@ export function AdminShell({
         </div>
       </aside>
 
-      <div className="flex min-h-screen flex-1 flex-col bg-background">
+      <div className="flex min-h-dvh flex-1 flex-col bg-background">
         {/*
           Single header row for every breakpoint. Only the hamburger button
           and the "AG HR" wordmark are hidden at lg+ (where the sidebar is

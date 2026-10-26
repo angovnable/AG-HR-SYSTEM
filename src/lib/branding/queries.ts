@@ -1,6 +1,8 @@
+import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database.types";
 import { resolveBrandColor } from "./color";
+import { resolveTheme, type ThemeColors } from "./theme";
 import { LOGO_BUCKET, readImageInfo, type LogoType } from "./logo";
 
 /**
@@ -61,3 +63,24 @@ export async function downloadOrganizationLogo(
   const info = readImageInfo(bytes);
   return info ? { bytes, type: info.type } : null;
 }
+
+/**
+ * The organisation's three theme colours (primary = brand_color), each falling
+ * back to the platform default. Read under the caller's RLS; on any failure
+ * the default teal theme is used, so a hiccup here can never leave the app
+ * unstyled. Cached per request so a layout and its generateViewport share one read.
+ */
+export const getOrganizationTheme = cache(
+  async (supabase: SupabaseClient<Database>, organizationId: string): Promise<ThemeColors> => {
+    const { data } = await supabase
+      .from("organizations")
+      .select("brand_color, secondary_color, accent_color")
+      .eq("id", organizationId)
+      .maybeSingle();
+    return resolveTheme({
+      primary: data?.brand_color,
+      secondary: data?.secondary_color,
+      accent: data?.accent_color,
+    });
+  },
+);

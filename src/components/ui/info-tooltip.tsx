@@ -18,7 +18,7 @@ export function InfoTooltip({ text, className }: { text: string; className?: str
       <button
         type="button"
         aria-describedby={tooltipId}
-        className="inline-flex items-center justify-center rounded-full text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus-visible:ring-offset-surface"
+        className="inline-flex items-center justify-center rounded-full text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-surface"
       >
         <Info size={14} />
         <span className="sr-only">More information</span>

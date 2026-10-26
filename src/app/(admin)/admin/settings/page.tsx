@@ -9,6 +9,7 @@ import { LeaveTypesManager } from "@/components/admin/leave-types-manager";
 import { HolidaysManager } from "@/components/admin/holidays-manager";
 import { MfaSecurityCard } from "@/components/admin/mfa-security-card";
 import { BrandingForm } from "@/components/admin/branding-form";
+import { ThemeColorsForm } from "@/components/admin/theme-colors-form";
 import { getOrganizationBranding } from "@/lib/branding/queries";
 import { compareLeaveTypes } from "@/lib/leave/balance";
 import { nairobiToday } from "@/lib/payroll/period";
@@ -26,6 +27,16 @@ export default async function SettingsPage() {
     .single();
 
   const branding = await getOrganizationBranding(supabase, profile.organization_id);
+
+  // Saved theme colours (null = platform default) for the Theme colours card.
+  const { data: themeRow } = await supabase
+    .from("organizations")
+    .select("brand_color, secondary_color, accent_color")
+    .eq("id", profile.organization_id)
+    .maybeSingle();
+  const themeSaved = themeRow
+    ? { primary: themeRow.brand_color, secondary: themeRow.secondary_color, accent: themeRow.accent_color }
+    : null;
 
   // Phase 27: exactly Annual, Sick and Emergency (archived legacy types are inactive).
   const { data: leaveTypeRows } = await supabase
@@ -62,6 +73,8 @@ export default async function SettingsPage() {
           , next to the records they pay.
         </p>
       </div>
+
+      {themeSaved && <ThemeColorsForm initial={themeSaved} />}
 
       {branding && (
         <BrandingForm

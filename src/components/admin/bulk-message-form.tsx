@@ -167,7 +167,7 @@ export function BulkMessageForm({
           rows={4}
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
+          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
         />
         <div className="mt-2 flex items-center gap-2">
           <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handlePick} />

@@ -73,7 +73,7 @@ export function AttendanceOverrideForm({
             id="status"
             value={status}
             onChange={(e) => setStatus(e.target.value as typeof status)}
-            className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+            className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
           >
             <option value="on_time">On time</option>
             <option value="late">Late</option>
@@ -89,7 +89,7 @@ export function AttendanceOverrideForm({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="e.g. GPS failed on-site — confirmed present by supervisor call"
-            className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-primary"
+            className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-accent"
           />
           <p className="mt-1 text-xs text-muted">
             Logged to the audit trail with your name and this reason.

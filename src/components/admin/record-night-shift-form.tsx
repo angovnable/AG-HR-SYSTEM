@@ -59,7 +59,7 @@ export function RecordNightShiftForm({
               id="nsEmployee"
               value={employeeId}
               onChange={(e) => setEmployeeId(e.target.value)}
-              className="h-10 w-full rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-primary"
+              className="h-10 w-full rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-accent"
             >
               <option value="">Choose…</option>
               {employees.map((p) => (

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 import type { Database } from "@/lib/types/database.types";
 
@@ -58,32 +59,21 @@ export async function createChannel(input: {
     return { ok: false, error: "Choose a department." };
   }
 
+  // One database call does the validation AND the insert. Do not turn this back
+  // into `.insert(...).select("id")`: an INSERT ... RETURNING is also checked
+  // against the SELECT policy, whose STABLE helper cannot see the row being
+  // inserted, so it fails with "new row violates row-level security policy for
+  // table conversations" (see 0034_channel_creation_and_message_delete.sql).
   const supabase = await createClient();
-  if (input.scope === "department") {
-    const { data: department } = await supabase
-      .from("departments")
-      .select("id")
-      .eq("id", input.departmentId!)
-      .eq("organization_id", requester.organization_id)
-      .eq("status", "active")
-      .maybeSingle();
-    if (!department) return { ok: false, error: "Choose an active department from your organization." };
-  }
-  const { data, error } = await supabase
-    .from("conversations")
-    .insert({
-      organization_id: requester.organization_id,
-      type: input.scope,
-      department_id: input.scope === "department" ? input.departmentId : null,
-      title: input.title,
-      created_by: requester.id,
-    })
-    .select("id")
-    .single();
+  const { data, error } = await supabase.rpc("create_channel", {
+    p_scope: input.scope,
+    p_department_id: input.scope === "department" ? input.departmentId! : null,
+    p_title: input.title,
+  });
 
   if (error || !data) return { ok: false, error: error?.message ?? "Could not create the channel." };
   revalidatePath("/admin/messages");
-  return { ok: true, data: { conversationId: data.id } };
+  return { ok: true, data: { conversationId: data } };
 }
 
 /**
@@ -178,4 +168,31 @@ export async function getMessageImageUrl(path: string): Promise<ActionResult<{ u
 
   if (error || !data) return { ok: false, error: error?.message ?? "Could not load the image." };
   return { ok: true, data: { url: data.signedUrl } };
+}
+
+/**
+ * "Delete for everyone" — only the sender can do this. The database function
+ * blanks the message for every reader (sender and receiver(s) alike), keeps an
+ * admin-only evidence copy, fixes the inbox preview and audits it. The
+ * attached image file, if any, is then removed from storage here: the
+ * database cannot safely delete storage objects, and the service-role client
+ * is used because the path is only known to the (already authorised) sender.
+ */
+export async function deleteMessageForEveryone(messageId: string): Promise<ActionResult> {
+  await requireProfile();
+  const supabase = await createClient();
+
+  const { data, error } = await supabase.rpc("delete_message_for_everyone", { p_message_id: messageId });
+  if (error) return { ok: false, error: error.message };
+
+  const imagePath = (data as { image_path?: string | null } | null)?.image_path;
+  if (imagePath) {
+    // Best effort: the message is already gone for everyone; a leftover file is
+    // unreachable (nothing references its path any more).
+    await createAdminClient().storage.from("message-attachments").remove([imagePath]);
+  }
+
+  revalidatePath("/admin/messages");
+  revalidatePath("/me/messages");
+  return { ok: true };
 }

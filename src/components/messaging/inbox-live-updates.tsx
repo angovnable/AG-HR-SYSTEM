@@ -34,6 +34,8 @@ export function InboxLiveUpdates() {
     const channel = supabase
       .channel("inbox-messages")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, scheduleRefresh)
+      // "Delete for everyone" is an UPDATE; refresh so the preview line changes too.
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, scheduleRefresh)
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
           // After a reconnect, anything sent while we were away is missing.

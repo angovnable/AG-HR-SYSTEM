@@ -109,7 +109,7 @@ export function TrainingsManager({ sessions }: { sessions: Session[] }) {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
             />
           </div>
           <Button type="submit" loading={loading}>
@@ -132,7 +132,7 @@ export function TrainingsManager({ sessions }: { sessions: Session[] }) {
               <div>
                 <Link
                   href={`/admin/training/${session.id}`}
-                  className="font-medium text-primary hover:underline"
+                  className="font-medium text-accent hover:underline"
                 >
                   {session.title}
                 </Link>

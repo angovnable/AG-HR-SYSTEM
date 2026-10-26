@@ -10,7 +10,7 @@ export type OrgAssignment = {
 };
 
 const SELECT_CLASS =
-  "h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary disabled:opacity-50";
+  "h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent disabled:opacity-50";
 
 /**
  * FR-EMP-02 — the department / position / reporting-manager pickers, shared

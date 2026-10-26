@@ -251,7 +251,7 @@ function AttendeeRow({
             <button
               type="button"
               onClick={handleDownloadCertificate}
-              className="inline-flex items-center gap-1 text-primary hover:underline"
+              className="inline-flex items-center gap-1 text-accent hover:underline"
             >
               <Download className="h-3.5 w-3.5" /> Certificate
             </button>

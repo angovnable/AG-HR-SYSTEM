@@ -19,7 +19,7 @@ export function PayslipMonthPicker({ value }: { value: string }) {
       onChange={(e) => {
         if (e.target.value) router.push(`?month=${e.target.value}`);
       }}
-      className="h-9 rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-primary"
+      className="h-9 rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-accent"
     />
   );
 }

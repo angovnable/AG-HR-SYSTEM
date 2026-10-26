@@ -44,7 +44,7 @@ export function EmployeeSalaryInput({
           onChange={(e) => setValue(e.target.value)}
           onBlur={handleBlur}
           placeholder="Not set"
-          className="h-8 w-24 rounded-lg border border-border bg-surface px-2 text-xs outline-none focus:border-primary"
+          className="h-8 w-24 rounded-lg border border-border bg-surface px-2 text-xs outline-none focus:border-accent"
         />
       </div>
       {error && <p className="text-xs text-status-red">{error}</p>}

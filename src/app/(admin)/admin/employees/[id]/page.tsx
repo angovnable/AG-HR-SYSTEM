@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile, requireRole } from "@/lib/auth/session";
 import { EmployeeRecordForm } from "@/components/admin/employee-record-form";
 import { EmployeeDocumentsManager } from "@/components/admin/employee-documents-manager";
+import { ResetPasswordCard } from "@/components/admin/reset-password-card";
+import { canResetPassword } from "@/lib/auth/password-reset-rules";
 import { Card } from "@/components/ui/card";
 import type { DocumentType, EmploymentType, Role, RowStatus } from "@/lib/types/enums";
 
@@ -166,6 +168,10 @@ export default async function EmployeeDetailPage({
           }}
         />
       </Card>
+
+      {employee.id !== profile.id && employee.status === "active" && canResetPassword(profile.role, employee.role) && (
+        <ResetPasswordCard employeeId={employee.id} employeeName={employee.full_name} />
+      )}
 
       <Card className="space-y-3">
         <h2 className="text-sm font-semibold">Department history</h2>

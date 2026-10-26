@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { InactivityLogout } from "@/components/auth/inactivity-logout";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { SalaryVisibilityProvider } from "@/components/employee/salary-visibility";
 
 const NAV_ITEMS = [
   { href: "/me", label: "Home", icon: Home },
@@ -43,7 +44,7 @@ const PRIMARY_NAV_ITEMS = NAV_ITEMS.slice(0, PRIMARY_COUNT);
 const MORE_NAV_ITEMS = NAV_ITEMS.slice(PRIMARY_COUNT);
 
 const FOCUS_RING =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
 
 /**
  * Employee shell (SRS 4.1.3): mobile-first, card-based, bottom tab bar
@@ -77,7 +78,11 @@ export function EmployeeShell({
   const moreActive = MORE_NAV_ITEMS.some((item) => isActive(item.href));
 
   return (
-    <div className="flex min-h-screen flex-col bg-background md:flex-row">
+    <SalaryVisibilityProvider>
+    {/* min-h-dvh, not min-h-screen: iOS Safari's 100vh includes the area behind
+        its collapsing toolbar, which pushed the bottom tab bar off-screen. The
+        left/right padding clears the notch in landscape. */}
+    <div className="flex min-h-dvh flex-col bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:flex-row">
       <InactivityLogout timeoutMinutes={inactivityTimeoutMinutes} />
 
       {/* Nav rail — tablet/desktop only */}
@@ -124,7 +129,7 @@ export function EmployeeShell({
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto px-4 py-4 pb-20 md:px-6 md:py-6 md:pb-6">
+        <main className="flex-1 overflow-y-auto px-4 py-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-6 md:py-6 md:pb-6">
           <div className="mx-auto w-full max-w-md md:max-w-3xl lg:max-w-5xl">{children}</div>
         </main>
       </div>
@@ -139,7 +144,7 @@ export function EmployeeShell({
             className="absolute inset-0 bg-foreground/40"
             onClick={() => setMoreOpen(false)}
           />
-          <div className="absolute inset-x-0 bottom-16 rounded-t-2xl border-t border-border bg-surface p-4 shadow-lg">
+          <div className="absolute inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] rounded-t-2xl border-t border-border bg-surface p-4 shadow-lg">
             <div className="mb-3 flex items-center justify-between">
               <span className="text-sm font-semibold text-foreground">More</span>
               <button
@@ -181,7 +186,7 @@ export function EmployeeShell({
           "More" so labels always have room and never overlap. */}
       <nav
         aria-label="Employee navigation"
-        className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-surface md:hidden"
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:hidden"
       >
         <div className="mx-auto flex max-w-md items-stretch justify-between px-2">
           {PRIMARY_NAV_ITEMS.map(({ href, label, icon: Icon }) => {
@@ -218,5 +223,6 @@ export function EmployeeShell({
         </div>
       </nav>
     </div>
+    </SalaryVisibilityProvider>
   );
 }

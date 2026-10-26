@@ -138,7 +138,7 @@ export function OrgStructureManager({
                       <button
                         type="button"
                         onClick={() => togglePosition(position)}
-                        className="text-xs text-primary hover:underline"
+                        className="text-xs text-accent hover:underline"
                       >
                         {position.status === "active" ? "Deactivate" : "Reactivate"}
                       </button>
@@ -167,7 +167,7 @@ export function OrgStructureManager({
               id="deptParent"
               value={parentId}
               onChange={(e) => setParentId(e.target.value)}
-              className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+              className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
             >
               <option value="">None — top level</option>
               {departments.map((department) => (
@@ -197,7 +197,7 @@ export function OrgStructureManager({
               value={positionDeptId}
               onChange={(e) => setPositionDeptId(e.target.value)}
               required
-              className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+              className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
             >
               {departments.length === 0 && <option value="">Add a department first</option>}
               {departments.map((department) => (

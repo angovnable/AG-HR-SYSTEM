@@ -80,7 +80,7 @@ export function LeaveRequestForm({
             id="leaveType"
             value={leaveTypeId}
             onChange={(e) => setLeaveTypeId(e.target.value)}
-            className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+            className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
           >
             {leaveTypes.map((t) => (
               <option key={t.id} value={t.id}>
@@ -137,7 +137,7 @@ export function LeaveRequestForm({
             rows={2}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-primary"
+            className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-accent"
           />
         </div>
         <Button type="submit" className="w-full" loading={loading} disabled={!leaveTypeId || shortfall !== null}>

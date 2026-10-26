@@ -1,6 +1,21 @@
-import { requireProfile, requireRole } from "@/lib/auth/session";
+import type { Viewport } from "next";
+import { getCurrentProfile, requireProfile, requireRole } from "@/lib/auth/session";
+import { getOrganizationTheme } from "@/lib/branding/queries";
+import { ThemeStyle } from "@/components/theme/theme-style";
+import { DEFAULT_THEME } from "@/lib/branding/theme";
 import { createClient } from "@/lib/supabase/server";
 import { AdminShell } from "@/components/admin/admin-shell";
+
+export async function generateViewport(): Promise<Viewport> {
+  const profile = await getCurrentProfile();
+  const theme = profile ? await getOrganizationTheme(await createClient(), profile.organization_id) : DEFAULT_THEME;
+  return {
+    width: "device-width",
+    initialScale: 1,
+    viewportFit: "cover",
+    themeColor: theme.primary,
+  };
+}
 
 export default async function AdminLayout({
   children,
@@ -21,13 +36,18 @@ export default async function AdminLayout({
     .eq("organization_id", profile.organization_id)
     .single();
 
+  const theme = await getOrganizationTheme(supabase, profile.organization_id);
+
   return (
-    <AdminShell
-      role={profile.role}
-      profileId={profile.id}
-      inactivityTimeoutMinutes={settings?.inactivity_timeout_minutes ?? 30}
-    >
-      {children}
-    </AdminShell>
+    <>
+      <ThemeStyle theme={theme} />
+      <AdminShell
+        role={profile.role}
+        profileId={profile.id}
+        inactivityTimeoutMinutes={settings?.inactivity_timeout_minutes ?? 30}
+      >
+        {children}
+      </AdminShell>
+    </>
   );
 }

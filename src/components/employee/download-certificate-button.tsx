@@ -34,7 +34,7 @@ export function DownloadCertificateButton({ filePath }: { filePath: string }) {
         type="button"
         onClick={handleClick}
         disabled={loading}
-        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline disabled:opacity-50"
+        className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline disabled:opacity-50"
       >
         <Download className="h-3.5 w-3.5" />
         {loading ? "Loading…" : "Certificate"}

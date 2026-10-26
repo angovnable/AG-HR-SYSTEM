@@ -39,7 +39,7 @@ export default async function AttendanceOverridePage({
               <select
                 name="employee"
                 defaultValue={selected.id}
-                className="h-10 flex-1 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+                className="h-10 flex-1 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
               >
                 {employees?.map((e) => (
                   <option key={e.id} value={e.id}>

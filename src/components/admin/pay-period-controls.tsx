@@ -93,7 +93,7 @@ export function PayPeriodControls({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="Reason for reopening (required)"
-            className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary sm:w-72"
+            className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent sm:w-72"
           />
           <div className="flex gap-2">
             <Button type="button" variant="secondary" onClick={() => setReopening(false)}>

@@ -104,7 +104,7 @@ export function JobPostingsManager({
                   setDepartmentId(e.target.value);
                   setPositionId("");
                 }}
-                className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+                className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
               >
                 <option value="">No department</option>
                 {departments.map((d) => (
@@ -120,7 +120,7 @@ export function JobPostingsManager({
                 id="postingPosition"
                 value={positionId}
                 onChange={(e) => setPositionId(e.target.value)}
-                className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+                className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
               >
                 <option value="">No specific position</option>
                 {availablePositions.map((p) => (
@@ -138,7 +138,7 @@ export function JobPostingsManager({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
             />
           </div>
           <Button type="submit" loading={loading}>
@@ -161,7 +161,7 @@ export function JobPostingsManager({
               <div>
                 <Link
                   href={`/admin/recruitment/${posting.id}`}
-                  className="font-medium text-primary hover:underline"
+                  className="font-medium text-accent hover:underline"
                 >
                   {posting.title}
                 </Link>

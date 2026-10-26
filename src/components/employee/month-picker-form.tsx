@@ -21,7 +21,7 @@ export function MonthPickerForm({ month }: { month: string }) {
         name="month"
         defaultValue={month}
         onChange={(e) => e.currentTarget.form?.requestSubmit()}
-        className="h-9 rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-primary"
+        className="h-9 rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-accent"
       />
     </form>
   );

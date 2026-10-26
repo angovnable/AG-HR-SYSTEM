@@ -1120,6 +1120,8 @@ export type Database = {
           body: string | null
           conversation_id: string
           created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
           id: string
           image_url: string | null
           organization_id: string
@@ -1129,6 +1131,8 @@ export type Database = {
           body?: string | null
           conversation_id: string
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
           id?: string
           image_url?: string | null
           organization_id: string
@@ -1138,6 +1142,8 @@ export type Database = {
           body?: string | null
           conversation_id?: string
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
           id?: string
           image_url?: string | null
           organization_id?: string
@@ -1598,32 +1604,38 @@ export type Database = {
       }
       organizations: {
         Row: {
+          accent_color: string | null
           address_line: string | null
           brand_color: string | null
           created_at: string
           id: string
           logo_path: string | null
           name: string
+          secondary_color: string | null
           status: string
           updated_at: string
         }
         Insert: {
+          accent_color?: string | null
           address_line?: string | null
           brand_color?: string | null
           created_at?: string
           id?: string
           logo_path?: string | null
           name: string
+          secondary_color?: string | null
           status?: string
           updated_at?: string
         }
         Update: {
+          accent_color?: string | null
           address_line?: string | null
           brand_color?: string | null
           created_at?: string
           id?: string
           logo_path?: string | null
           name?: string
+          secondary_color?: string | null
           status?: string
           updated_at?: string
         }
@@ -2680,6 +2692,18 @@ export type Database = {
       start_direct_conversation: {
         Args: { p_other_profile_id: string }
         Returns: string
+      }
+      update_organization_theme: {
+        Args: { p_accent: string | null; p_primary: string | null; p_secondary: string | null }
+        Returns: undefined
+      }
+      create_channel: {
+        Args: { p_department_id: string | null; p_scope: string; p_title: string }
+        Returns: string
+      }
+      delete_message_for_everyone: {
+        Args: { p_message_id: string }
+        Returns: Json
       }
       current_org_id: { Args: never; Returns: string }
       haversine_meters: {

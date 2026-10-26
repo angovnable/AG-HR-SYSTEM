@@ -29,7 +29,7 @@ export function EmployeeLocationSelect({
       value={currentLocationId ?? ""}
       onChange={handleChange}
       disabled={isPending}
-      className="h-8 rounded-lg border border-border bg-surface px-2 text-xs outline-none focus:border-primary"
+      className="h-8 rounded-lg border border-border bg-surface px-2 text-xs outline-none focus:border-accent"
     >
       <option value="">Not assigned</option>
       {workLocations.map((location) => (

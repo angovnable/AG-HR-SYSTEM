@@ -160,7 +160,7 @@ export function AwardBonusForm({
                 id="bonusCategory"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as BonusCategory)}
-                className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
+                className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
               >
                 {BONUS_CATEGORIES.map((c) => (
                   <option key={c} value={c}>{BONUS_CATEGORY_LABEL[c]}</option>

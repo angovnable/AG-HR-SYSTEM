@@ -15,7 +15,7 @@ import {
 } from "@/lib/recipients/selection";
 
 const SELECT_CLASS =
-  "h-9 rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-primary";
+  "h-9 rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-accent";
 
 /**
  * FR-MSG-06/07 — searchable multi-select of people. Controlled: the parent
@@ -134,7 +134,7 @@ export function RecipientPicker({
         <div className="flex gap-3">
           <button
             type="button"
-            className="text-primary hover:underline disabled:opacity-50"
+            className="text-accent hover:underline disabled:opacity-50"
             disabled={shown.length === 0}
             onClick={() =>
               onChange(allShownSelected ? removeAll(value, shown.map((r) => r.id)) : addAll(value, shown.map((r) => r.id)))
@@ -144,7 +144,7 @@ export function RecipientPicker({
           </button>
           <button
             type="button"
-            className="text-primary hover:underline disabled:opacity-50"
+            className="text-accent hover:underline disabled:opacity-50"
             disabled={value.length === 0}
             onClick={() => onChange([])}
           >

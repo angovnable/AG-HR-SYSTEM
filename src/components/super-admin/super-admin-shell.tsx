@@ -7,7 +7,7 @@ import { LogoutButton } from "@/components/auth/logout-button";
 import { InactivityLogout } from "@/components/auth/inactivity-logout";
 
 const FOCUS_RING =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
 
 export function SuperAdminShell({
   children,
@@ -18,7 +18,7 @@ export function SuperAdminShell({
   inactivityTimeoutMinutes: number;
 }) {
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-dvh flex-col">
       <InactivityLogout timeoutMinutes={inactivityTimeoutMinutes} />
       <header className="flex h-16 items-center justify-between border-b border-border bg-surface px-4 sm:px-6 lg:px-8">
         <Link
